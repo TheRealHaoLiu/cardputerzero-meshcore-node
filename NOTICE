@@ -1,0 +1,17 @@
+cardputerzero-meshcore-node
+Copyright 2026 Hao Liu
+Licensed under the Apache License, Version 2.0 (see LICENSE). This covers the settings app, the
+helper, the packaging and the build scripts in this repository.
+
+The package also ships, unchanged, programs it does not own:
+
+  * The MeshCore node, the native Linux build from github.com/meshcore-dev/MeshCore (pull request
+    #4093, branch v1.19.0-linux of github.com/TheRealHaoLiu/MeshCore). MIT License, Copyright (c)
+    2025 Scott Powell / rippleradios.com. licenses/MeshCore-MIT.txt. Built with RadioLib, Crypto,
+    CayenneLPP, base64 (MIT) and ed25519 (Orson Peters, zlib-style, licenses/ed25519-Orson-Peters-zlib.txt).
+  * meshcore-proxy v0.1.0 (github.com/mhutchinson/meshcore-proxy). Apache License 2.0.
+    licenses/meshcore-proxy-Apache-2.0.txt. Built from its unmodified source with its vendored
+    modules (gopkg.in/yaml.v3, MIT and Apache-2.0).
+
+Not affiliated with or endorsed by the MeshCore project or M5Stack. "MeshCore" is named here to
+say what the package ships; the package is called after that, not after the mark.

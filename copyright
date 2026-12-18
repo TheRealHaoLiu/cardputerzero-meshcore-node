@@ -1,0 +1,23 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: cardputerzero-meshcore-node
+Source: https://github.com/TheRealHaoLiu/cardputerzero-meshcore-node
+
+Files: usr/lib/cardputerzero-meshcore-node/meshcore_node/* usr/lib/cardputerzero-meshcore-node/cap-lora-1262
+ usr/bin/cardputerzero-meshcore-node usr/share/cardputerzero-meshcore-node/* usr/share/APPLaunch/*
+Copyright: 2026 Hao Liu
+License: Apache-2.0
+ The full text is in /usr/share/doc/cardputerzero-meshcore-node/LICENSE.
+
+Files: usr/lib/cardputerzero-meshcore-node/meshcore-node
+Copyright: 2025 Scott Powell / rippleradios.com, and the MeshCore contributors
+License: MIT
+ The full text is in /usr/share/doc/cardputerzero-meshcore-node/licenses/MeshCore-MIT.txt.
+ The program is the native Linux build of MeshCore. It is built with RadioLib (MIT, Jan Gromes),
+ Crypto (rweather, MIT), CayenneLPP (MIT), base64 (Densaugeo, MIT) and ed25519 (Orson Peters,
+ zlib-style; licenses/ed25519-Orson-Peters-zlib.txt), which the MeshCore build pulls in.
+
+Files: usr/lib/cardputerzero-meshcore-node/meshcore-proxy
+Copyright: Martin Hutchinson and the meshcore-proxy contributors
+License: Apache-2.0
+ The full text is in /usr/share/doc/cardputerzero-meshcore-node/licenses/meshcore-proxy-Apache-2.0.txt.
+ It includes gopkg.in/yaml.v3 (MIT and Apache-2.0); its notices are in the meshcore-proxy source tree.
