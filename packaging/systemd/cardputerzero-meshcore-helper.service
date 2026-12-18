@@ -5,7 +5,7 @@ After=cardputerzero-meshcore-helper.socket
 
 [Service]
 Type=simple
-Environment=PYTHONPATH=/usr/lib/cardputerzero-meshcore-node PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONPATH=/usr/lib/cardputerzero-meshcore-node PYTHONDONTWRITEBYTECODE=1 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=/usr/bin/python3 -s -m meshcore_node.helper
 # Exits by itself after a minute without a client; the socket starts it again.
 Restart=no
