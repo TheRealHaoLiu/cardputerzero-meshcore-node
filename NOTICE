@@ -6,7 +6,7 @@ helper, the packaging and the build scripts in this repository.
 The package also ships, unchanged, programs it does not own:
 
   * The MeshCore node, the native Linux build from github.com/meshcore-dev/MeshCore (pull request
-    #4093, branch v1.19.0-linux of github.com/TheRealHaoLiu/MeshCore). MIT License, Copyright (c)
+    #4093, branch v1.19.0-linux-review-fixes at 90db8cab of github.com/TheRealHaoLiu/MeshCore). MIT License, Copyright (c)
     2025 Scott Powell / rippleradios.com. licenses/MeshCore-MIT.txt. Built with RadioLib, Crypto,
     CayenneLPP, base64 (MIT) and ed25519 (Orson Peters, zlib-style, licenses/ed25519-Orson-Peters-zlib.txt).
   * meshcore-proxy v0.1.0 (github.com/mhutchinson/meshcore-proxy). Apache License 2.0.
