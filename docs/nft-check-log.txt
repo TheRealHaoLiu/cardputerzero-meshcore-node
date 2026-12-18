@@ -1,0 +1,7 @@
+nftables v1.1.3 (Commodore Bullmoose #4)
+PASS good ruleset checks
+PASS broken ruleset refused
+PASS loads twice (replaced, not stacked)
+rules for the two ports: 5
+PASS empty ruleset drops the table
+PASS dropping an absent table is fine

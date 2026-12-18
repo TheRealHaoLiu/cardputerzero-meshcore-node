@@ -1,0 +1,25 @@
+ new Debian package, version 2.0.
+ size 6261140 bytes: control archive=3519 bytes.
+     972 bytes,    18 lines      control
+    3417 bytes,    37 lines      md5sums
+    3287 bytes,    79 lines   *  postinst             #!/bin/sh
+     863 bytes,    17 lines   *  postrm               #!/bin/sh
+    1194 bytes,    22 lines   *  prerm                #!/bin/sh
+ Package: cardputerzero-meshcore-node
+ Version: 0.1.0-1
+ Architecture: arm64
+ Maintainer: Hao Liu <noreply@github.com>
+ Installed-Size: 11195
+ Depends: python3 (>= 3.13), python3 (<< 3.14), python3-pil, python3-numpy, python3-yaml, bluez, nftables, libsystemd0, libc6 (>= 2.38), libstdc++6, libgcc-s1
+ Conflicts: meshcore-companion
+ Replaces: meshcore-companion
+ Section: comm
+ Priority: optional
+ Homepage: https://github.com/TheRealHaoLiu/cardputerzero-meshcore-node
+ Description: MeshCore node, proxy and settings app for the CardputerZero (Cap LoRa-1262)
+  The MeshCore node (native Linux build) for the Cap LoRa-1262, meshcore-proxy to share it
+  between apps, and a launcher tile to turn the node, Bluetooth and the proxy's access
+  ports on and off and to pair phones. Settings are in /etc/meshcore and
+  /etc/meshcore-proxy and are never replaced by an upgrade.
+  Node 21fda74a611d, meshcore-proxy 90a39c11615f.
+  Not affiliated with or endorsed by the MeshCore project or M5Stack.

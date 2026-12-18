@@ -1,0 +1,58 @@
+== dpkg --install
+Selecting previously unselected package cardputerzero-meshcore-node.
+(Reading database ... 10981 files and directories currently installed.)
+Preparing to unpack .../cardputerzero-meshcore-node_0.1.0-1_arm64.deb ...
+Unpacking cardputerzero-meshcore-node (0.1.0-1) ...
+Setting up cardputerzero-meshcore-node (0.1.0-1) ...
+Created symlink '/etc/systemd/system/sockets.target.wants/cardputerzero-meshcore-helper.socket' → '/usr/lib/systemd/system/cardputerzero-meshcore-helper.socket'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/cardputerzero-meshcore-nft.service' → '/usr/lib/systemd/system/cardputerzero-meshcore-nft.service'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/meshcore-node.service' → '/usr/lib/systemd/system/meshcore-node.service'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/meshcore-proxy.service' → '/usr/lib/systemd/system/meshcore-proxy.service'.
+PASS: dpkg --install exit 0
+PASS: files in place
+PASS: new install default ble_pairing = passkey
+PASS: users meshcore, meshcore-proxy exist
+PASS: launcher user (uid 1000) is in meshcore-settings
+PASS: no path under /usr/local or /opt
+PASS: no dpkg conffiles
+== settings survive: edit, remove, install again
+(Reading database ... 11028 files and directories currently installed.)
+Removing cardputerzero-meshcore-node (0.1.0-1) ...
+PASS: dpkg --remove exit 0
+PASS: /var/lib/meshcore untouched by remove
+PASS: settings files kept by remove
+Selecting previously unselected package cardputerzero-meshcore-node.
+(Reading database ... 10981 files and directories currently installed.)
+Preparing to unpack .../cardputerzero-meshcore-node_0.1.0-1_arm64.deb ...
+Unpacking cardputerzero-meshcore-node (0.1.0-1) ...
+Setting up cardputerzero-meshcore-node (0.1.0-1) ...
+PASS: second dpkg --install exit 0
+PASS: settings not overwritten by reinstall
+(Reading database ... 11028 files and directories currently installed.)
+Preparing to unpack .../cardputerzero-meshcore-node_0.1.0-1_arm64.deb ...
+Unpacking cardputerzero-meshcore-node (0.1.0-1) over (0.1.0-1) ...
+Setting up cardputerzero-meshcore-node (0.1.0-1) ...
+PASS: same version again (upgrade path) exit 0
+(Reading database ... 11028 files and directories currently installed.)
+Removing cardputerzero-meshcore-node (0.1.0-1) ...
+Purging configuration files for cardputerzero-meshcore-node (0.1.0-1) ...
+PASS: dpkg --purge exit 0
+PASS: identity survives purge
+Selecting previously unselected package cardputerzero-meshcore-node.
+(Reading database ... 10981 files and directories currently installed.)
+Preparing to unpack .../cardputerzero-meshcore-node_0.1.0-1_arm64.deb ...
+Unpacking cardputerzero-meshcore-node (0.1.0-1) ...
+Setting up cardputerzero-meshcore-node (0.1.0-1) ...
+Created symlink '/etc/systemd/system/sockets.target.wants/cardputerzero-meshcore-helper.socket' → '/usr/lib/systemd/system/cardputerzero-meshcore-helper.socket'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/cardputerzero-meshcore-nft.service' → '/usr/lib/systemd/system/cardputerzero-meshcore-nft.service'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/meshcore-node.service' → '/usr/lib/systemd/system/meshcore-node.service'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/meshcore-proxy.service' → '/usr/lib/systemd/system/meshcore-proxy.service'.
+== conflicts with meshcore-companion
+Conflicts: meshcore-companion
+Replaces: meshcore-companion
+== tile launcher script: the user has not logged in again, so the group is not in its process
+meshcore-settings:x:104:therealhaoliu
+therealhaoliu
+tile exit 0
+PASS: tile reached the helper (through sg)
+PASS socket refuses a user outside the group
