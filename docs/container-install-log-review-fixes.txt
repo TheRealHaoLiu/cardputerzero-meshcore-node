@@ -1,0 +1,25 @@
+# review-fixes build (90db8cab); sha256 c0682f1e3dac9916f1c1bea336ed6ab23338165f7fc9d3069885c8a53321f9c6
+== install
+Selecting previously unselected package cardputerzero-meshcore-node.
+(Reading database ... 8768 files and directories currently installed.)
+Preparing to unpack .../cardputerzero-meshcore-node_0.1.0-1_arm64.deb ...
+Unpacking cardputerzero-meshcore-node (0.1.0-1) ...
+Setting up cardputerzero-meshcore-node (0.1.0-1) ...
+PASS? install exit 0
+== node sha in package
+28078624a40b0fc249f517d0c5862bd7ac45078767360a5f04c6137f453d26e4  /usr/lib/cardputerzero-meshcore-node/meshcore-node
+== node --help
+Usage: /usr/lib/cardputerzero-meshcore-node/meshcore-node [-c FILE] [-d DIR] [KEY=VALUE ...]
+
+  -c, --config FILE    settings file, 'key = value' lines
+== remove
+(Reading database ... 8815 files and directories currently installed.)
+Removing cardputerzero-meshcore-node (0.1.0-1) ...
+remove exit 0
+== install again
+Selecting previously unselected package cardputerzero-meshcore-node.
+(Reading database ... 8768 files and directories currently installed.)
+Preparing to unpack .../cardputerzero-meshcore-node_0.1.0-1_arm64.deb ...
+Unpacking cardputerzero-meshcore-node (0.1.0-1) ...
+Setting up cardputerzero-meshcore-node (0.1.0-1) ...
+install2 exit 0
