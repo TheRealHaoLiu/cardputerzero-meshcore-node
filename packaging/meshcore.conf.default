@@ -1,0 +1,15 @@
+# MeshCore on the CardputerZero with the Cap LoRa-1262 (SX1262 on SPI0 CS1)
+# Written by the cardputerzero-meshcore-node package only if this file is missing; the package
+# never overwrites it. The settings app changes ble and ble_pairing here.
+spi_dev = /dev/spidev0.1
+gpio_chip = /dev/gpiochip0
+lora_dio_1 = 23
+lora_busy = 22
+lora_reset = 26
+lora_nss = -1
+sx126x_dio2_as_rf_switch = true
+sx126x_dio3_tcxo_voltage = 1.8
+# Bluetooth for the MeshCore phone apps. passkey: a 6-digit code shows on the screen when a
+# phone pairs; justworks: the phone shows a Pair button.
+ble = true
+ble_pairing = passkey

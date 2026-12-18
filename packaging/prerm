@@ -1,0 +1,22 @@
+#!/bin/sh
+set -e
+if [ -d /run/systemd/system ]; then
+    if [ "$1" = "remove" ]; then
+        # Stop the node (its ExecStopPost powers the Cap down), the proxy and the helper, stop
+        # the firewall unit (its ExecStop drops the nftables table) and disable what was enabled.
+        systemctl stop meshcore-proxy.service meshcore-node.service \
+            cardputerzero-meshcore-helper.service cardputerzero-meshcore-helper.socket \
+            cardputerzero-meshcore-nft.service >/dev/null 2>&1 || true
+        systemctl disable meshcore-proxy.service meshcore-node.service \
+            cardputerzero-meshcore-helper.socket cardputerzero-meshcore-nft.service >/dev/null 2>&1 || true
+        # Belt and braces: the table is gone even if the unit could not run its ExecStop.
+        if command -v nft >/dev/null 2>&1; then
+            printf 'add table inet cardputerzero_meshcore_node\ndelete table inet cardputerzero_meshcore_node\n' \
+                | nft -f - >/dev/null 2>&1 || true
+        fi
+    elif [ "$1" = "upgrade" ]; then
+        systemctl stop cardputerzero-meshcore-helper.service cardputerzero-meshcore-helper.socket \
+            >/dev/null 2>&1 || true
+    fi
+fi
+exit 0

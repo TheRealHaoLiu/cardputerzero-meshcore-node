@@ -1,0 +1,14 @@
+[Unit]
+Description=MeshCore access-port firewall rules (the app's own nftables table)
+Before=meshcore-proxy.service network.target
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=PYTHONPATH=/usr/lib/cardputerzero-meshcore-node PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -s -m meshcore_node.helper --apply-nft
+ExecStop=/usr/bin/python3 -s -m meshcore_node.helper --remove-nft
+
+[Install]
+WantedBy=multi-user.target

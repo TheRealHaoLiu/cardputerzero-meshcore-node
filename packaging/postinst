@@ -1,0 +1,79 @@
+#!/bin/sh
+set -e
+PKG=cardputerzero-meshcore-node
+SHARE=/usr/share/$PKG/defaults
+SOCKET=cardputerzero-meshcore-helper.socket
+NFT=cardputerzero-meshcore-nft.service
+SERVICES="meshcore-node.service meshcore-proxy.service"
+ENABLE="$SOCKET $NFT $SERVICES"
+
+# The user who runs the launcher: the owner of its process; else the first normal user (uid 1000).
+launcher_user() {
+    for d in /proc/[0-9]*; do
+        if [ "$(cat "$d/comm" 2>/dev/null)" = "M5CardputerZero" ]; then
+            uid=$(stat -c %u "$d" 2>/dev/null) || continue
+            [ "$uid" -ge 1000 ] 2>/dev/null || continue
+            getent passwd "$uid" | cut -d: -f1
+            return 0
+        fi
+    done
+    getent passwd 1000 | cut -d: -f1
+}
+
+if [ "$1" = "configure" ]; then
+    # Accounts, if missing. meshcore reaches the radio (SPI, GPIO, the Cap's I2C expander, the GPS
+    # serial port) and BlueZ by group membership.
+    if ! getent passwd meshcore >/dev/null; then
+        adduser --system --group --no-create-home --home /var/lib/meshcore meshcore >/dev/null
+    fi
+    for grp in spi gpio i2c dialout bluetooth; do
+        if getent group "$grp" >/dev/null; then
+            adduser meshcore "$grp" >/dev/null 2>&1 || true
+        fi
+    done
+    if ! getent passwd meshcore-proxy >/dev/null; then
+        adduser --system --group --no-create-home --home /var/lib/meshcore-proxy meshcore-proxy >/dev/null
+    fi
+    # The helper's socket group, and the launcher's user in it.
+    getent group meshcore-settings >/dev/null || addgroup --system meshcore-settings >/dev/null
+    LU=$(launcher_user || true)
+    if [ -n "$LU" ] && getent passwd "$LU" >/dev/null; then
+        adduser "$LU" meshcore-settings >/dev/null 2>&1 || true
+    else
+        echo "$PKG: could not tell who runs the launcher; add that user to the group meshcore-settings" >&2
+    fi
+
+    # Settings files only if missing (never conffiles: the store installs with no terminal, and a
+    # conffile prompt would hang it). An existing file, from an earlier install or by hand, is kept.
+    mkdir -p /etc/meshcore /etc/meshcore-proxy /etc/$PKG
+    if [ ! -e /etc/meshcore/meshcore.conf ]; then
+        install -m 0644 "$SHARE/meshcore.conf" /etc/meshcore/meshcore.conf
+    fi
+    if [ ! -e /etc/meshcore-proxy/config.yaml ]; then
+        install -m 0644 "$SHARE/proxy-config.yaml" /etc/meshcore-proxy/config.yaml
+    fi
+
+    # Enable on first install only; an administrator's disable survives upgrades.
+    if command -v deb-systemd-helper >/dev/null 2>&1; then
+        for unit in $ENABLE; do
+            deb-systemd-helper unmask "$unit" >/dev/null || true
+            if deb-systemd-helper --quiet was-enabled "$unit"; then
+                deb-systemd-helper enable "$unit" >/dev/null || true
+            else
+                deb-systemd-helper update-state "$unit" >/dev/null || true
+            fi
+        done
+    elif [ -z "$2" ] && [ -d /run/systemd/system ]; then
+        systemctl enable $ENABLE >/dev/null 2>&1 || true
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        systemctl start "$SOCKET" || true
+        if [ -z "$2" ]; then
+            systemctl start "$NFT" $SERVICES || true
+        else
+            systemctl try-restart "$NFT" $SERVICES || true
+        fi
+    fi
+fi
+exit 0

@@ -1,0 +1,15 @@
+{
+  "node": {
+    "source": "https://github.com/TheRealHaoLiu/MeshCore branch v1.19.0-linux (pull request meshcore-dev/MeshCore#4093)",
+    "commit": "21fda74a611d4e8bdc6ac60b0ab9d880563f6822",
+    "env": "linux_companion_radio_ble_",
+    "built": "Debian 13 arm64 container, build-essential, libsystemd-dev, PlatformIO; strip --strip-unneeded",
+    "sha256": "44b51b5a3ddaf1bc08aeb1bbfaa67cec07380bc45c2219f85c2d023814e934a3"
+  },
+  "proxy": {
+    "source": "https://github.com/mhutchinson/meshcore-proxy tag v0.1.0",
+    "commit": "90a39c11615f21c56a0c3b25d5294394d74352bf",
+    "built": "go build -trimpath, CGO_ENABLED=0 GOOS=linux GOARCH=arm64, vendored modules",
+    "sha256": "9bd745a5d640f4b864b83d7f027b703d39701b56ebae439f4d51b1e25ff6123a"
+  }
+}

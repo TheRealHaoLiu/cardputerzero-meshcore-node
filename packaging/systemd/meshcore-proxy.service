@@ -1,0 +1,19 @@
+[Unit]
+Description=meshcore-proxy: share the MeshCore node's companion port (access ports; loopback unless configured)
+After=meshcore-node.service cardputerzero-meshcore-nft.service
+Wants=meshcore-node.service
+
+[Service]
+User=meshcore-proxy
+Group=meshcore-proxy
+ExecStart=/usr/lib/cardputerzero-meshcore-node/meshcore-proxy -config /etc/meshcore-proxy/config.yaml
+StateDirectory=meshcore-proxy
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

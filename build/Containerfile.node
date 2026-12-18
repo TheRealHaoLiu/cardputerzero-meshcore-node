@@ -1,0 +1,8 @@
+# The node is built in Debian 13 (trixie) arm64, the CardputerZero's own distribution.
+FROM --platform=linux/arm64 docker.io/library/debian:trixie
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      build-essential libsystemd-dev python3 python3-venv python3-pip git ca-certificates pkg-config file \
+ && rm -rf /var/lib/apt/lists/*
+RUN python3 -m venv /opt/pio && /opt/pio/bin/pip install --quiet platformio
+ENV PATH=/opt/pio/bin:$PATH PLATFORMIO_CORE_DIR=/pio-core

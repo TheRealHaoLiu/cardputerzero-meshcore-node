@@ -1,0 +1,14 @@
+[Unit]
+Description=MeshCore settings helper (root; fixed actions only, no command runner)
+Requires=cardputerzero-meshcore-helper.socket
+After=cardputerzero-meshcore-helper.socket
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/usr/lib/cardputerzero-meshcore-node PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -s -m meshcore_node.helper
+# Exits by itself after a minute without a client; the socket starts it again.
+Restart=no
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes

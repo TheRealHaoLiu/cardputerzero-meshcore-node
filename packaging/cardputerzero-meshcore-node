@@ -1,0 +1,11 @@
+#!/bin/sh
+# Launcher tile. The helper's socket is for the group meshcore-settings; postinst adds the
+# launcher's user to it, but the running launcher (and so this tile) does not have the new
+# group until the next login. A member who does not have it yet gets it through sg.
+export PYTHONPATH=/usr/lib/cardputerzero-meshcore-node
+export PYTHONDONTWRITEBYTECODE=1
+if ! id -nG | tr ' ' '\n' | grep -qx meshcore-settings \
+        && getent group meshcore-settings | cut -d: -f4 | tr ',' '\n' | grep -qx "$(id -un)"; then
+    exec sg meshcore-settings -c "exec /usr/bin/python3 -s -m meshcore_node.tile"
+fi
+exec /usr/bin/python3 -s -m meshcore_node.tile "$@"

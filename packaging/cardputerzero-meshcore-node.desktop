@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=MeshCore Node
+Comment=Settings for the MeshCore node on the Cap LoRa-1262
+Exec=/usr/bin/cardputerzero-meshcore-node
+Icon=share/images/cardputerzero-meshcore-node.png
+Terminal=false
+Type=Application

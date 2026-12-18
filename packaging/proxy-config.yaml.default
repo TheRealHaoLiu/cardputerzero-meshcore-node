@@ -1,0 +1,37 @@
+# meshcore-proxy on the CardputerZero (cardputerzero-meshcore-node). Written by the package only
+# if this file is missing. The settings app rewrites the listeners list; other keys are kept.
+# It holds the one TCP slot of the native node (meshcore-node.service, 127.0.0.1:5000)
+# and gives each local client its own port. Bluetooth goes to the node directly.
+# LOOPBACK ONLY: the companion protocol has no password and the proxy has no login.
+# Do not bind a listener to the network without Hao's decision on how to guard it.
+# Ports follow the lab plan for this radio (5020-5024): +2 observer, +3 admin.
+upstream:
+  type: tcp
+  address: "127.0.0.1:5000"
+  reconnect_delay: 2s
+  command_timeout: 15s
+
+storage:
+  dir: "/var/lib/meshcore-proxy"
+  ring_buffer_capacity: 5000
+
+logging:
+  level: "info"
+  format: "text"
+
+metrics:
+  bind: "127.0.0.1:9091"
+
+listeners:
+  - name: "observer"
+    role: "observer"
+    bind: "127.0.0.1:5022"          # read-only: checks over SSH
+    cursor_group: "observer"
+
+  - name: "meshterm"
+    role: "admin"
+    bind: "127.0.0.1:5023"          # MeshTerm on the Zero's own screen
+    cursor_group: "meshterm"
+    replay_rx_log_on_sync: true
+    allow_private_key_export: false
+    allow_factory_reset: false
