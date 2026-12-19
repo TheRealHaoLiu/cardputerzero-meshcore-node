@@ -91,10 +91,10 @@ if [ "$1" = "configure" ]; then
         if [ -z "$2" ]; then
             systemctl start "$NFT" $SERVICES || true
         else
-            # The firewall first (it now guards the node's and the app's ports too), then the
-            # node and the proxy on their new ports.
-            systemctl try-restart "$NFT" || true
-            systemctl try-restart $SERVICES || true
+            # One transaction: the firewall first (it now guards the node's and the app's ports
+            # too; After= orders it), then the node and the proxy on their new ports. Separate
+            # calls would restart the proxy twice (it Requires= the firewall unit).
+            systemctl try-restart "$NFT" $SERVICES || true
         fi
         # The recorder runs only while enabled ("Record statistics" off disables it).
         if systemctl --quiet is-enabled "$SAMPLER" 2>/dev/null; then
