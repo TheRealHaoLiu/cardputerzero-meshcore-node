@@ -1,6 +1,10 @@
 """Drawing and pages, in the look of the launcher's Settings: a vertical roller with the chosen
 row large in the middle on a grey band, a split screen with a second roller for the items, a value
-roller for choices and a two-line list page. Blue takes the place of the launcher's orange."""
+roller for choices and a two-line list page. Blue takes the place of the launcher's orange.
+
+A chosen row whose name is wider than its column slides sideways (as the launcher's do) instead
+of being cut; ``SLIDING`` tells the app to keep redrawing while one does.
+"""
 
 import time
 from typing import Any, Callable, List, Optional, Sequence, Tuple
@@ -12,14 +16,20 @@ from .screen import H, W, font
 BG, FG, BAND = (0, 0, 0), (255, 255, 255), (40, 40, 40)
 NEAR, FAR = (150, 150, 150), (85, 85, 85)
 BLUE, ARROW, GREEN, SELBLUE = (70, 160, 255), (30, 190, 255), (40, 200, 90), (22, 62, 112)
-HINT, WARN = (120, 120, 120), (255, 110, 110)
+HINT, WARN, YELLOW, RED = (120, 120, 120), (255, 110, 110), (240, 200, 40), (240, 80, 70)
 CY = 88  # centre line of a roller
 OFFS = {0: 0, 1: 30, 2: 54}
+SLIDING = {"on": False}
 
 
 def clean(text: str) -> str:
     """Drop characters the launcher's font cannot draw (emoji in node names)."""
     return "".join(c for c in text if ord(c) < 0x10000).strip()
+
+
+def boxed(text: str) -> str:
+    """Show characters the font cannot draw as a box (where they are kept, as in a name edit)."""
+    return "".join(c if ord(c) < 0x10000 else "\u25a1" for c in text)
 
 
 def fit(d: ImageDraw.ImageDraw, text: str, fnt, maxw: int) -> str:
@@ -42,6 +52,26 @@ def wrap(d: ImageDraw.ImageDraw, text: str, fnt, maxw: int) -> List[str]:
     return lines + ([line] if line else [])
 
 
+def slide(d: ImageDraw.ImageDraw, xy: Tuple[int, int], text: str, fnt, maxw: int, fill,
+          since: float, anchor: str = "lm") -> None:
+    """Text in a box ``maxw`` wide; when it is wider, it slides left and back, clipped to the box.
+    ``anchor`` "lm" (left) or "mm" (centred) for text that fits."""
+    width = d.textlength(text, font=fnt)
+    if width <= maxw:
+        d.text(xy, text, font=fnt, fill=fill, anchor=anchor)
+        return
+    SLIDING["on"] = True
+    over = width - maxw
+    cycle = over / 30.0 + 2.5
+    phase = (time.monotonic() - since) % cycle
+    off = min(max(phase - 1.0, 0.0) * 30.0, over)
+    x0 = xy[0] - maxw // 2 if anchor == "mm" else xy[0]
+    h = int(getattr(fnt, "size", 12) * 1.6) + 4
+    layer = Image.new("RGBA", (int(maxw), h), (0, 0, 0, 0))
+    ImageDraw.Draw(layer).text((-off, h // 2), text, font=fnt, fill=fill, anchor="lm")
+    d._image.paste(layer, (int(x0), int(xy[1] - h // 2)), layer)  # type: ignore[attr-defined]
+
+
 class Item:
     """One row. kind: switch (value is a bool), choice or page (value is text), action, info."""
 
@@ -59,8 +89,9 @@ def chevron(d: ImageDraw.ImageDraw, cx: int, cy: int, up: bool) -> None:
 
 def roller(d: ImageDraw.ImageDraw, labels: Sequence[str], sel: int, x: int, maxw: int,
            sizes=(20, 15, 12), center: bool = False, chev_x: Optional[int] = None,
-           right: Optional[Callable[[int, int, int, bool], None]] = None) -> None:
-    """Draw labels as a roller around ``sel``. ``right(i, y, dist, selected)`` draws the row's tail."""
+           right: Optional[Callable[[int, int, int, bool], None]] = None, since: float = 0.0) -> None:
+    """Draw labels as a roller around ``sel``. ``right(i, y, dist, selected)`` draws the row's tail.
+    The chosen label slides when it is too wide; the others are cut."""
     fonts = {k: font(v) for k, v in zip((0, 1, 2), sizes)}
     for dist in (2, 1, 0):  # far first, so the chosen row is drawn on top
         for sign in ((-1, 1) if dist else (1,)):
@@ -69,11 +100,11 @@ def roller(d: ImageDraw.ImageDraw, labels: Sequence[str], sel: int, x: int, maxw
                 continue
             y = CY + sign * OFFS[dist]
             color = (FG, NEAR, FAR)[dist]
-            text = fit(d, labels[i], fonts[dist], maxw)
-            if center:
-                d.text((x, y), text, font=fonts[dist], fill=color, anchor="mm")
+            if dist == 0:
+                slide(d, (x, y), labels[i], fonts[0], maxw, color, since, "mm" if center else "lm")
             else:
-                d.text((x, y), text, font=fonts[dist], fill=color, anchor="lm")
+                d.text((x, y), fit(d, labels[i], fonts[dist], maxw), font=fonts[dist], fill=color,
+                       anchor="mm" if center else "lm")
             if right:
                 right(i, y, dist, dist == 0)
     if chev_x is not None:
@@ -98,11 +129,13 @@ def ring(d: ImageDraw.ImageDraw, cx: int, cy: int, on: bool, dim: bool) -> None:
 
 
 class Page:
-    """A screen. ``help`` is the bottom line (marquee when long)."""
+    """A screen. ``draw`` returns the bottom line: plain text slides when long; text starting
+    with NUL is a key hint drawn as is."""
 
     title = "MeshCore"
+    full = False  # True: the page draws its own header (the stats pages)
 
-    def draw(self, app: "Any", d: ImageDraw.ImageDraw) -> str:  # returns the bottom hint
+    def draw(self, app: "Any", d: ImageDraw.ImageDraw) -> str:
         raise NotImplementedError
 
     def key(self, app: "Any", code: int) -> None:
@@ -113,13 +146,30 @@ class Page:
 
 
 class RollerPage(Page):
-    """A roller of items: top level (``side`` None: centred) or the split screen (``side`` is the
-    parent's labels and chosen index, drawn dim on the left)."""
+    """A roller of items: a top level (``side`` None: names left, state right) or the split
+    screen (``side`` is the parent's labels and chosen index, drawn dim on the left)."""
 
     def __init__(self, items: Callable[[], List[Item]], side: Optional[Tuple[List[str], int]] = None,
-                 sel: int = 0) -> None:
-        self.items, self.side, self.sel = items, side, sel
+                 sel: int = 0, title: str = "MeshCore") -> None:
+        self.items, self.side, self.sel, self.title = items, side, sel, title
         self.moved = time.monotonic()
+
+    def _tail(self, d: ImageDraw.ImageDraw, items: List[Item], x: int, width: int):
+        def tail(i: int, y: int, dist: int, selected: bool) -> None:
+            it = items[i]
+            dim = dist > 0
+            if it.kind == "switch":
+                ring(d, x - 6, y, bool(it.value()), dim)
+            elif it.kind in ("choice", "page", "info") and it.value() not in (None, ""):
+                text = str(it.value())
+                color = (FG if not dim else FAR) if it.kind == "choice" else (NEAR if not dim else FAR)
+                if selected and d.textlength(text, font=font(12)) > width:
+                    slide(d, (x - width, y), text, font(12), width, color, self.moved)
+                else:
+                    d.text((x, y), fit(d, text, font(12), width), font=font(12), fill=color, anchor="rm")
+            elif it.kind == "page":
+                d.text((x, y), "›", font=font(16), fill=NEAR if not dim else FAR, anchor="rm")
+        return tail
 
     def draw(self, app: Any, d: ImageDraw.ImageDraw) -> str:
         items = self.items()
@@ -127,24 +177,14 @@ class RollerPage(Page):
         band(d)
         labels = [i.label for i in items]
         if self.side is None:
-            roller(d, labels, self.sel, 156, 300, (21, 16, 12), center=True, chev_x=156)
+            roller(d, labels, self.sel, 14, 150, (19, 15, 12), chev_x=96,
+                   right=self._tail(d, items, 306, 136), since=self.moved)
         else:
             names, idx = self.side
-            roller(d, names, idx, 8, 100, (14, 12, 10))
+            roller(d, names, idx, 8, 100, (14, 12, 10), since=self.moved)
             d.polygon([(114, CY - 8), (126, CY), (114, CY + 8)], fill=ARROW)
-
-            def tail(i: int, y: int, dist: int, selected: bool) -> None:
-                it = items[i]
-                dim = dist > 0
-                if it.kind == "switch":
-                    ring(d, 304, y, bool(it.value()), dim)
-                elif it.kind in ("choice", "page") and it.value() not in (None, ""):
-                    d.text((310, y), fit(d, str(it.value()), font(12), 66), font=font(12),
-                           fill=(FG if not dim else FAR) if it.kind == "choice" else NEAR, anchor="rm")
-                elif it.kind == "page":
-                    d.text((310, y), "›", font=font(16), fill=NEAR if not dim else FAR, anchor="rm")
-
-            roller(d, labels, self.sel, 134, 114, (15, 13, 11), chev_x=222, right=tail)
+            roller(d, labels, self.sel, 134, 114, (15, 13, 11), chev_x=222,
+                   right=self._tail(d, items, 310, 66), since=self.moved)
         return items[self.sel].help if items else ""
 
     def key(self, app: Any, code: int) -> None:
@@ -161,8 +201,8 @@ class RollerPage(Page):
                 it.run()
             elif it.help:
                 app.say(it.help, 5)
-        elif code == app.K_HELP and items and items[self.sel].help:
-            app.say(items[self.sel].help, 6)
+        elif code == app.K_HELP and items:
+            app.help_for(items[self.sel], self)
 
 
 class ValuePage(Page):
@@ -172,12 +212,14 @@ class ValuePage(Page):
                  on_set: Callable[[Any], None], help: str = "") -> None:
         self.label, self.choices, self.on_set, self.help = label, choices, on_set, help
         self.sel = next((i for i, (v, _) in enumerate(choices) if v == current), 0)
+        self.since = time.monotonic()
 
     def draw(self, app: Any, d: ImageDraw.ImageDraw) -> str:
         band(d)
-        d.text((10, CY), fit(d, self.label, font(16), 128), font=font(16), fill=FG, anchor="lm")
+        slide(d, (10, CY), self.label, font(16), 128, FG, self.since)
         d.polygon([(142, CY - 8), (154, CY), (142, CY + 8)], fill=ARROW)
-        roller(d, [t for _, t in self.choices], self.sel, 166, 140, (16, 13, 11), chev_x=236)
+        roller(d, [t for _, t in self.choices], self.sel, 166, 140, (16, 13, 11), chev_x=236,
+               since=self.since)
         return "ENTER sets it, ESC leaves it. " + self.help
 
     def key(self, app: Any, code: int) -> None:
@@ -213,7 +255,8 @@ class ListPage(Page):
             d.text((10, y + 1), fit(d, title, font(14), 210), font=font(14), fill=BLUE if chosen else FG)
             d.text((10, y + 17), fit(d, sub, font(10), 250), font=font(10), fill=NEAR)
             if state:
-                d.text((308, y + 1), state, font=font(11), fill=NEAR, anchor="ra")
+                d.text((308, y + 1), state, font=font(11), fill=GREEN if state in ("On", "Open") else NEAR,
+                       anchor="ra")
         return "\x00" + self.keys
 
     def key(self, app: Any, code: int) -> None:
@@ -226,31 +269,6 @@ class ListPage(Page):
             self.on_ok(self.sel)
         elif self.on_key and n:
             self.on_key(code, self.sel)
-
-
-class InfoPage(Page):
-    def __init__(self, title: str, lines: Callable[[], List[Tuple[str, str]]],
-                 refresh: Optional[Callable[[], None]] = None, every: float = 15.0) -> None:
-        self.title, self.lines, self.refresh, self.every = title, lines, refresh, every
-        self.next = 0.0
-
-    def draw(self, app: Any, d: ImageDraw.ImageDraw) -> str:
-        d.text((8, 40), self.title, font=font(15), fill=BLUE, anchor="lm")
-        for n, (label, value) in enumerate(self.lines()):
-            y = 58 + n * 19
-            d.text((10, y), label, font=font(12), fill=NEAR)
-            d.text((110, y - 1), fit(d, value, font(14), 200), font=font(14), fill=FG)
-        return "\x00ESC:back"
-
-    def tick(self, app: Any) -> bool:
-        if self.refresh and time.monotonic() >= self.next:
-            self.next = time.monotonic() + self.every
-            self.refresh()
-            return True
-        return False
-
-    def key(self, app: Any, code: int) -> None:
-        pass
 
 
 class HelpPage(Page):
@@ -280,21 +298,42 @@ class HelpPage(Page):
 
 
 class EntryPage(Page):
-    """Type a value: digits (a port) or an address (digits, a-f, dot, slash, colon)."""
+    """Type a value: digits (a port), an address, a number with a sign, or free text (a name).
 
-    def __init__(self, title: str, prompt: str, chars: str, on_ok: Callable[[str], None],
-                 initial: str = "", maxlen: int = 43) -> None:
+    Free text keeps characters the keyboard cannot type (emoji in a node name): they stay unless
+    the cursor deletes them, and show as a box. Left and right move the cursor."""
+
+    def __init__(self, title: str, prompt: str, chars: Optional[str], on_ok: Callable[[str], None],
+                 initial: str = "", maxlen: int = 43, max_bytes: int = 0) -> None:
         self.title, self.prompt, self.chars, self.on_ok = title, prompt, chars, on_ok
-        self.text, self.maxlen = initial, maxlen
+        self.text, self.maxlen, self.max_bytes = initial, maxlen, max_bytes
+        self.cur = len(initial)
+
+    def _fits(self, text: str) -> bool:
+        if len(text) > self.maxlen:
+            return False
+        return not self.max_bytes or len(text.encode("utf-8")) <= self.max_bytes
 
     def draw(self, app: Any, d: ImageDraw.ImageDraw) -> str:
         d.text((8, 40), self.title, font=font(15), fill=BLUE, anchor="lm")
-        for n, line in enumerate(wrap(d, self.prompt, font(12), 300)):
+        for n, line in enumerate(wrap(d, self.prompt, font(12), 300)[:2]):
             d.text((8, 60 + n * 14), line, font=font(12), fill=NEAR)
         d.rounded_rectangle((8, 96, 312, 128), 5, fill=BAND, outline=BLUE)
-        shown = self.text + "_"
-        d.text((16, 112), fit(d, shown[-30:], font(16), 288), font=font(16), fill=FG, anchor="lm")
-        return "\x00ENTER:ok DEL:erase ESC:cancel"
+        f = font(16)
+        shown = "".join(c if ord(c) < 0x10000 else "\u25a1" for c in self.text)
+        before = shown[:self.cur]
+        # keep the cursor in view
+        start = 0
+        while d.textlength(before[start:], font=f) > 270:
+            start += 1
+        x = 16
+        d.text((x, 112), shown[start:], font=f, fill=FG, anchor="lm")
+        cx = x + d.textlength(before[start:], font=f)
+        d.line((cx, 101, cx, 123), fill=BLUE, width=2)
+        if self.max_bytes:
+            d.text((308, 138), f"{len(self.text.encode('utf-8'))}/{self.max_bytes} bytes", font=font(10),
+                   fill=HINT, anchor="ra")
+        return "\x00ENTER:ok DEL:erase \u2190\u2192:move ESC:cancel"
 
     def key(self, app: Any, code: int) -> None:
         if code in app.OK:
@@ -302,11 +341,19 @@ class EntryPage(Page):
                 app.pop()
                 self.on_ok(self.text)
         elif code == app.K_BACKSPACE:
-            self.text = self.text[:-1]
+            if self.cur > 0:
+                self.text = self.text[:self.cur - 1] + self.text[self.cur:]
+                self.cur -= 1
+        elif code in app.LEFT_ARROW:
+            self.cur = max(0, self.cur - 1)
+        elif code in app.RIGHT_ARROW:
+            self.cur = min(len(self.text), self.cur + 1)
         else:
-            ch = app.char_for(code)
-            if ch and ch in self.chars and len(self.text) < self.maxlen:
-                self.text += ch
+            ch = app.char_for(code, free=self.chars is None)
+            if ch and (self.chars is None or ch in self.chars):
+                new = self.text[:self.cur] + ch + self.text[self.cur:]
+                if self._fits(new):
+                    self.text, self.cur = new, self.cur + 1
 
 
 def draw_marquee(d: ImageDraw.ImageDraw, text: str, y: int, since: float, color=HINT) -> bool:
@@ -322,3 +369,51 @@ def draw_marquee(d: ImageDraw.ImageDraw, text: str, y: int, since: float, color=
     off = min(max(phase - 1.0, 0.0) * 30.0, over)
     d.text((6 - off, y), text, font=f, fill=color, anchor="lm")
     return True
+
+
+# -- the stats pages' pieces ---------------------------------------------------------------
+
+def dots(d: ImageDraw.ImageDraw, n: int, i: int, right: int = 312, y: int = 13) -> None:
+    for k in range(n):
+        x = right - (n - 1 - k) * 9
+        if k == i:
+            d.ellipse((x - 3, y - 3, x + 3, y + 3), fill=FG)
+        else:
+            d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=FAR)
+
+
+def stat(d: ImageDraw.ImageDraw, x: int, y: int, label: str, value: str, color=FG, size: int = 17,
+         maxw: int = 98) -> None:
+    d.text((x, y), label, font=font(10), fill=NEAR)
+    d.text((x, y + 12), fit(d, value, font(size, True), maxw), font=font(size, True), fill=color)
+
+
+def graph(d: ImageDraw.ImageDraw, box: Tuple[int, int, int, int], lines: List[Tuple[List[float], Any]],
+          lo: Optional[float] = None, hi: Optional[float] = None) -> None:
+    """Line graph of each series (values oldest first) in ``box``; a shared scale."""
+    x0, y0, x1, y1 = box
+    d.rectangle(box, outline=(70, 70, 70))
+    vals = [v for s, _ in lines for v in s]
+    if not vals:
+        d.text(((x0 + x1) // 2, (y0 + y1) // 2), "no data yet", font=font(10), fill=HINT, anchor="mm")
+        return
+    lo = min(vals) if lo is None else lo
+    hi = max(vals) if hi is None else hi
+    if hi - lo < 1e-9:
+        hi, lo = hi + 1, lo - 1
+    for series, color in lines:
+        if len(series) < 2:
+            continue
+        n = len(series)
+        pts = [(x0 + 2 + (x1 - x0 - 4) * i / (n - 1),
+                y1 - 2 - (y1 - y0 - 4) * (min(max(v, lo), hi) - lo) / (hi - lo)) for i, v in enumerate(series)]
+        d.line(pts, fill=color, width=1)
+
+
+def bar(d: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int, frac: float, color) -> None:
+    d.rectangle((x, y, x + max(1, int(w * max(0.0, min(1.0, frac)))), y + h), fill=color)
+
+
+def off_box(d: ImageDraw.ImageDraw, box: Tuple[int, int, int, int], text: str = "Recording is off") -> None:
+    d.rectangle(box, outline=(70, 70, 70))
+    d.text(((box[0] + box[2]) // 2, (box[1] + box[3]) // 2), text, font=font(11), fill=HINT, anchor="mm")

@@ -1,5 +1,5 @@
 """Plain-language help: a one-line help for every row (shown in the bottom line) and a longer
-page for every top-level item (the Help item, or H on a row)."""
+page for every Settings item (Help, or H on a row)."""
 
 ROLE_NAMES = {"observer": "Read only", "chat": "Chat", "operator": "Manage contacts",
               "admin": "Full control"}
@@ -11,47 +11,96 @@ ROLE_HELP = {
 }
 
 ROW = {
-    "Running": "Turns the MeshCore node on or off. Off frees the radio for other apps.",
-    "Start at boot": "Start the node by itself whenever the device powers up.",
-    "Restart": "Stop and start the node. Use it if the phone app cannot connect.",
-    "Status": "Name, contacts and who is connected, read from the node.",
-    "Use Bluetooth": "Lets the MeshCore phone app connect to this node. The radio itself is in Settings.",
+    # top level
+    "Node": "The node's own settings: name, radio, TX power, position, adverts.",
+    "Bluetooth": "The MeshCore phone app over Bluetooth, and pairing a new phone.",
+    "Network": "TCP ports for MeshCore apps (MeshTerm, monitoring), and the metrics port.",
+    "Statistics": "Record the numbers behind the graphs on this device.",
+    "Service": "Turn the node on or off, and what happens when the Cap is removed.",
+    "Help": "What every setting does, in plain words.",
+    # Node
+    "Name": "The name other nodes see in your adverts. Up to 31 bytes.",
+    "Radio": "Frequency, bandwidth, spreading factor, coding rate. Must match your mesh.",
+    "TX power": "How loud the node transmits, in dBm. Less saves battery, reaches less far.",
+    "Position": "Where the node says it is, if it shares a position. Set or not set.",
+    "Send advert": "Tell other nodes this one is here: nearby only, or flooded through repeaters.",
+    # Bluetooth
+    "Use Bluetooth": "Lets the MeshCore phone app connect. The radio itself is in the launcher's Settings.",
     "Pair new phone": "Opens pairing for 2 minutes. A new phone can only pair while it is open.",
     "Pairing method": "Code: a 6-digit code shows here. Button: just tap Pair on the phone.",
-    "Enabled": "Lets several apps use the node at once: MeshTerm, Home Assistant, monitoring.",
-    "Access ports": "Each port is one door into the node, with its own permissions.",
-    "Add port": "Add a door with its own number. It starts local only and read only.",
-    "Port": "The number an app connects to. 1024 to 65535.",
+    # Network
+    "Add port": "Add a TCP port. It starts on this device only, read only.",
+    "Metrics port": "Numbers for Prometheus or Grafana (HTTP). This device only unless opened.",
+    "Port": "The number an app connects to. MeshCore apps expect 5000.",
     "Permissions": "What an app on this port may do.",
-    "Allowed from": "Only these addresses may connect. Empty means anyone who can reach the port.",
-    "Reachable from": "Ports here are only reachable from this device. Opening one is not offered yet.",
-    "Remove": "Delete this access port. Apps using it lose their connection.",
+    "Reachable from": "This device only, or also from the networks you tick (by interface).",
+    "Allowed from": "Only these addresses may connect over the network. Empty: anyone there.",
+    "Remove": "Delete this port. Apps using it lose their connection.",
+    # Statistics
+    "Record statistics": "Off: nothing is written to the SD card and the graphs stay empty.",
+    "Keep for": "How long recorded numbers are kept. Older ones are deleted once a day.",
+    # Service
+    "Node running": "Turns the MeshCore node on or off. Off also turns the Cap's 5 V off.",
+    "Start at boot": "Start the node by itself whenever the device powers up.",
+    "When the Cap is removed": "Turn off and stay off makes it safe to put the Cap back. Then turn the node on.",
+    "Restart": "Stop and start the node. Try it if the phone app cannot connect.",
 }
 
 PAGES = {
+    "Status": [
+        "The first page shows the node at a glance: its name, the start of its public key, the "
+        "firmware, whether it runs, whether the LoRa Cap answers, the radio settings, Bluetooth "
+        "and the network ports.",
+        "Left and right page through the statistics: Signal, Traffic, Packet types, Airtime, "
+        "Mesh, Clients and System. ENTER opens Settings.",
+        "Graphs come from the numbers recorded on this device (Settings > Statistics). With "
+        "recording off they say so, and the pages show live numbers only.",
+    ],
     "Node": [
-        "The node is the MeshCore radio program on this device (Cap LoRa-1262).",
-        "Running: on or off. Off frees the radio for another app.",
-        "Start at boot: start the node by itself at power-up.",
-        "Restart: stop and start again; try it if the phone app cannot connect.",
-        "Status: the node's name, how many contacts it holds and who is connected.",
-        "Name, radio settings, channels and contacts are set in MeshTerm or the phone app.",
+        "These are the node's own settings, the same ones the MeshCore phone app changes.",
+        "Name: what other nodes see. Radio: frequency, bandwidth (BW), spreading factor (SF) "
+        "and coding rate (CR). They must match the other nodes of your mesh: change them and "
+        "this node hears no one until the others match.",
+        "TX power: transmit power in dBm. Position: where the node says it is; the numbers "
+        "show on its own page only.",
+        "Send advert: tells other nodes this one exists. Nearby reaches nodes in direct range; "
+        "Flood is passed on by repeaters.",
+        "Every change shows the old and new value and asks before it is made.",
     ],
-    "Phone app": [
+    "Bluetooth": [
         "Lets the MeshCore phone app talk to this node over Bluetooth.",
-        "Use Bluetooth only turns the node's use of Bluetooth on or off. The Bluetooth radio itself "
-        "is in the launcher's Settings, and paired phones are listed there too.",
-        "Pair new phone opens pairing for 2 minutes. With the code method a 6-digit code appears "
-        "here: type it on the phone when it asks.",
-        "Pairing method: Code on screen is the safer choice; Pair button just asks the phone to confirm.",
+        "Use Bluetooth only turns the node's use of Bluetooth on or off. The Bluetooth radio "
+        "itself is in the launcher's Settings, and paired phones are listed there too.",
+        "Pair new phone opens pairing for 2 minutes. With the code method a 6-digit code "
+        "appears here: type it on the phone when it asks.",
+        "Pairing method: Code on screen is the safer choice; Pair button just asks the phone "
+        "to confirm.",
     ],
-    "Shared access": [
-        "The node accepts one app at a time. Shared access (the proxy) lets several use it together, "
-        "for example MeshTerm on this device, Home Assistant or monitoring.",
-        "Each access port is its own door: a number, what it may do, and who may knock.",
+    "Network": [
+        "MeshCore apps call this a WiFi or TCP connection. Here each TCP port is one door into "
+        "the node: a number, what it may do, and where it can be reached from.",
+        "MeshCore apps (and MeshTerm) expect port 5000. One app per port works best: two apps on "
+        "one port share one read position.",
+        "Reachable from: This device only, or the network interfaces you tick (for example "
+        "wlan0). A port stays closed on every interface you do not tick.",
+        "Allowed from: a list of addresses that may connect over the network. Empty means "
+        "anyone on the ticked interfaces. The companion protocol has no password, so open a "
+        "port only on a network you trust.",
         "Permissions: Read only, Chat, Manage contacts, Full control. Pick the least that works.",
-        "Allowed from: a list of addresses. Empty means anyone who can reach the port. Ports start "
-        "local only, reachable from this device alone, so the list matters once a port is opened "
-        "to the network (not offered in this version).",
+        "Metrics port: numbers for Prometheus or Grafana, with its own Reachable from.",
+    ],
+    "Statistics": [
+        "With recording on, a small recorder notes the node's numbers once a minute and writes "
+        "them to the SD card every 10 minutes, a few MB a day.",
+        "Keep for: 1, 7, 30 or 90 days. Older numbers are deleted once a day.",
+        "With recording off nothing is written, and the graphs say Recording is off.",
+    ],
+    "Service": [
+        "Node running turns the MeshCore node on or off. Off turns the Cap's 5 V off too.",
+        "When the Cap is removed: with Turn off and stay off, the node stops within seconds of "
+        "the Cap coming off, so the 5 V is off when you put it back (a pin out of place then "
+        "does no harm). Seat the Cap, then turn the node on.",
+        "The Cap cannot be seen with the 5 V off, so the node never looks for it by itself.",
+        "Keep running only notes that the Cap is gone and leaves the 5 V on.",
     ],
 }
