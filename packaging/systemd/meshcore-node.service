@@ -1,15 +1,19 @@
 [Unit]
 Description=MeshCore node (native Linux build, Cap LoRa-1262)
 After=network.target bluetooth.service
-Wants=bluetooth.service
+Wants=bluetooth.service cardputerzero-meshcore-capwatch.service
 
 [Service]
-# '+': as root. Without the Cap this fails, and systemd looks again after RestartSec.
-ExecStartPre=+/usr/lib/cardputerzero-meshcore-node/cap-lora-1262 on
-ExecStart=/usr/lib/cardputerzero-meshcore-node/meshcore-node
+# '+': as root. Without the Cap, ExecStartPre turns the 5 V off and leaves no-cap in the runtime
+# directory; meshcore-node-start then exits 3 and systemd does not try again (no 5 V on a bare
+# header every 30 s). A node that crashes with the Cap on is restarted as before.
+RuntimeDirectory=meshcore-node
+ExecStartPre=+/usr/lib/cardputerzero-meshcore-node/cap-lora-1262 start
+ExecStart=/usr/lib/cardputerzero-meshcore-node/meshcore-node-start
 ExecStopPost=+/usr/lib/cardputerzero-meshcore-node/cap-lora-1262 off
 Restart=on-failure
 RestartSec=30
+RestartPreventExitStatus=3
 
 # User meshcore (made by the package; groups spi, gpio, i2c, dialout and bluetooth). Not
 # DynamicUser: this image has no libnss-systemd, so the system D-Bus (Bluetooth) refuses a user

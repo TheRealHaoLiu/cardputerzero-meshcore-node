@@ -1,0 +1,18 @@
+[Unit]
+Description=MeshCore node: watch for the Cap LoRa-1262 while the node runs
+# Started with the node (its Wants=), stopped with it.
+BindsTo=meshcore-node.service
+After=meshcore-node.service
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/usr/lib/cardputerzero-meshcore-node PYTHONDONTWRITEBYTECODE=1 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/bin/python3 -s -m meshcore_node.cap watch
+# Root: it reads /dev/i2c-1 and stops the node. It writes only its state file.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RuntimeDirectory=cardputerzero-meshcore-node
+RuntimeDirectoryPreserve=yes

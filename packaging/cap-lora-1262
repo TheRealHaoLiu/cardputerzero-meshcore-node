@@ -1,11 +1,21 @@
 #!/usr/bin/python3
-"""Power of the Cap LoRa-1262 on the CardputerZero: `cap-lora-1262 on|off`.
+"""Power of the Cap LoRa-1262 on the CardputerZero: `cap-lora-1262 on|off|check|start`.
 
-on:  EXT 5V on, the EXT pins as GPIO, then pin 0 of the Cap's expander (PI4IOE5V6408 at
-     0x43 on I2C-1, the RF switch) high. Exit 1 when no Cap answers; the 5V goes off again.
-off: EXT 5V off.
+on:    EXT 5V on, the EXT pins as GPIO, then pin 0 of the Cap's expander (PI4IOE5V6408 at
+       0x43 on I2C-1, the RF switch) high. Exit 1 when no Cap answers; the 5V goes off again.
+off:   EXT 5V off.
+check: read the expander's ID and change nothing. Exit 0 when the Cap answers, 1 when not.
+       The Cap answers only while the 5V is on, so with the node off this says "not found".
+start: `on` for meshcore-node.service (ExecStartPre, as root). When no Cap answers, or the
+       5V cannot be switched, it turns the 5V off, leaves `no-cap` in the unit's runtime
+       directory and exits 0: the node's start script then exits 3, the unit fails once and
+       systemd does not try again (RestartPreventExitStatus=3). So a missing Cap never puts the
+       5V on the bare header again and again; a node that crashes with the Cap on still restarts.
 """
 import fcntl, os, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from meshcore_node.cap import present  # noqa: E402
 
 LEDS = "/sys/class/leds/%s/brightness"
 
@@ -25,16 +35,46 @@ def expander_pin0_high():
     finally:
         os.close(fd)
 
-if sys.argv[1:] == ["off"]:
-    led("ext_5v_out", 0)
-elif sys.argv[1:] == ["on"]:
+def power_on():
     led("ext_5v_out", 1)
     led("ext_usb_gpio_fun", 0)
     time.sleep(0.1)
     try:
         expander_pin0_high()
-    except OSError as exc:
+    except OSError:
         led("ext_5v_out", 0)
+        raise
+
+def start():
+    marker = os.path.join(os.environ.get("RUNTIME_DIRECTORY", "/run/meshcore-node"), "no-cap")
+    try:
+        os.unlink(marker)
+    except FileNotFoundError:
+        pass
+    try:
+        power_on()
+    except OSError as exc:
+        try:
+            led("ext_5v_out", 0)
+        except OSError:
+            pass
+        os.makedirs(os.path.dirname(marker), exist_ok=True)
+        with open(marker, "w") as f:
+            f.write("%s\n" % exc)
+        print("No Cap LoRa-1262 on the header (%s): the 5V is off; the node will not start" % exc)
+
+if sys.argv[1:] == ["off"]:
+    led("ext_5v_out", 0)
+elif sys.argv[1:] == ["on"]:
+    try:
+        power_on()
+    except OSError as exc:
         sys.exit("No Cap LoRa-1262 on the header: %s" % exc)
+elif sys.argv[1:] == ["check"]:
+    ok = present()
+    print("attached" if ok else "not found")
+    sys.exit(0 if ok else 1)
+elif sys.argv[1:] == ["start"]:
+    start()
 else:
     sys.exit(__doc__)

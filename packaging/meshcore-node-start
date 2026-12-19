@@ -1,0 +1,9 @@
+#!/bin/sh
+# The main process of meshcore-node.service. Its ExecStartPre (cap-lora-1262 start, as root)
+# leaves no-cap in the runtime directory when the Cap did not answer; then this exits 3 and the
+# unit fails once without a restart (RestartPreventExitStatus=3). Otherwise it becomes the node.
+if [ -e "${RUNTIME_DIRECTORY:-/run/meshcore-node}/no-cap" ]; then
+    echo "No Cap LoRa-1262 on the header: the 5V is off and the node did not start. Seat the Cap, then turn the node on." >&2
+    exit 3
+fi
+exec /usr/lib/cardputerzero-meshcore-node/meshcore-node "$@"
