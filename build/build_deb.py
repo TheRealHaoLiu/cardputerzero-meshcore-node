@@ -29,9 +29,9 @@ from meshcore_node import __version__  # noqa: E402
 PKG = "cardputerzero-meshcore-node"
 LIB = f"usr/lib/{PKG}"
 DEPENDS = ("python3 (>= 3.13), python3 (<< 3.14), python3-pil, python3-numpy, python3-yaml, bluez, "
-           "nftables, libsystemd0, libc6 (>= 2.38), libstdc++6, libgcc-s1")
+           "nftables, iproute2, libsystemd0, libc6 (>= 2.38), libstdc++6, libgcc-s1")
 EXECUTABLE = (f"{LIB}/meshcore-node", f"{LIB}/meshcore-proxy", f"{LIB}/cap-lora-1262",
-              f"usr/bin/{PKG}")
+              f"{LIB}/meshcore-node-start", f"usr/bin/{PKG}")
 
 
 def sha256(path: Path) -> str:
@@ -52,6 +52,7 @@ def stage(tree: Path, node: Path, proxy: Path, meta: dict) -> None:
     shutil.copy(node, lib / "meshcore-node")
     shutil.copy(proxy, lib / "meshcore-proxy")
     shutil.copy(HERE.parent / "packaging" / "cap-lora-1262", lib / "cap-lora-1262")
+    shutil.copy(HERE.parent / "packaging" / "meshcore-node-start", lib / "meshcore-node-start")
     (lib / "VENDORED").write_text(
         f"meshcore-node {meta['node']['commit']} sha256 {sha256(node)}\n"
         f"  {meta['node']['source']}\n  {meta['node']['built']}\n"
@@ -127,9 +128,11 @@ def build(node: Path, proxy: Path, out: Path) -> Path:
             f"Homepage: https://github.com/TheRealHaoLiu/{PKG}\n"
             "Description: MeshCore node, proxy and settings app for the CardputerZero (Cap LoRa-1262)\n"
             " The MeshCore node (native Linux build) for the Cap LoRa-1262, meshcore-proxy to share it\n"
-            " between apps, and a launcher tile to turn the node, Bluetooth and the proxy's access\n"
-            " ports on and off and to pair phones. Settings are in /etc/meshcore and\n"
-            " /etc/meshcore-proxy and are never replaced by an upgrade.\n"
+            " between apps, a statistics recorder, and a launcher tile: the node's status and\n"
+            " statistics, its name, radio, TX power and position, Bluetooth pairing, and the TCP\n"
+            " ports apps use (this device only, or chosen network interfaces). Settings are in\n"
+            " /etc/meshcore, /etc/meshcore-proxy and /etc/cardputerzero-meshcore-node and are never\n"
+            " replaced by an upgrade.\n"
             f" Node {meta['node']['commit'][:12]}, meshcore-proxy {meta['proxy']['commit'][:12]}.\n"
             " Not affiliated with or endorsed by the MeshCore project or M5Stack.\n")
         md5 = [f"{hashlib.md5(f.read_bytes()).hexdigest()}  {f.relative_to(tree)}"

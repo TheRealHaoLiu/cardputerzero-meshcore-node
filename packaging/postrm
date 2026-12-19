@@ -6,12 +6,15 @@ fi
 if [ "$1" = "purge" ]; then
     if command -v deb-systemd-helper >/dev/null 2>&1; then
         deb-systemd-helper purge meshcore-node.service meshcore-proxy.service \
-            cardputerzero-meshcore-helper.socket cardputerzero-meshcore-nft.service >/dev/null || true
+            cardputerzero-meshcore-helper.socket cardputerzero-meshcore-nft.service \
+            cardputerzero-meshcore-sampler.service >/dev/null || true
         deb-systemd-helper unmask meshcore-node.service meshcore-proxy.service \
-            cardputerzero-meshcore-helper.socket cardputerzero-meshcore-nft.service >/dev/null || true
+            cardputerzero-meshcore-helper.socket cardputerzero-meshcore-nft.service \
+            cardputerzero-meshcore-sampler.service >/dev/null || true
     fi
     # Not removed, on remove or purge: /var/lib/meshcore (the node's identity: its address on the
-    # mesh), /var/lib/meshcore-proxy, the settings under /etc/meshcore and /etc/meshcore-proxy, the
-    # allow-lists, and the accounts. Delete them by hand if they are really unwanted.
+    # mesh), /var/lib/meshcore-proxy, the statistics in /var/lib/cardputerzero-meshcore-node, the
+    # settings under /etc/meshcore, /etc/meshcore-proxy and /etc/cardputerzero-meshcore-node (and
+    # their .pre-0.2.0 copies), and the accounts. Delete them by hand if they are really unwanted.
 fi
 exit 0

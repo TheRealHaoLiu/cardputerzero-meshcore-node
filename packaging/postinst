@@ -4,8 +4,10 @@ PKG=cardputerzero-meshcore-node
 SHARE=/usr/share/$PKG/defaults
 SOCKET=cardputerzero-meshcore-helper.socket
 NFT=cardputerzero-meshcore-nft.service
+SAMPLER=cardputerzero-meshcore-sampler.service
 SERVICES="meshcore-node.service meshcore-proxy.service"
-ENABLE="$SOCKET $NFT $SERVICES"
+ENABLE="$SOCKET $NFT $SERVICES $SAMPLER"
+DATA=/var/lib/$PKG
 
 # The user who runs the launcher: the owner of its process; else the first normal user (uid 1000).
 launcher_user() {
@@ -34,6 +36,10 @@ if [ "$1" = "configure" ]; then
     if ! getent passwd meshcore-proxy >/dev/null; then
         adduser --system --group --no-create-home --home /var/lib/meshcore-proxy meshcore-proxy >/dev/null
     fi
+    # The statistics recorder's own account (no groups: it reads the node through the proxy).
+    if ! getent passwd meshcore-stats >/dev/null; then
+        adduser --system --group --no-create-home --home "$DATA" meshcore-stats >/dev/null
+    fi
     # The helper's socket group, and the launcher's user in it.
     getent group meshcore-settings >/dev/null || addgroup --system meshcore-settings >/dev/null
     LU=$(launcher_user || true)
@@ -51,6 +57,19 @@ if [ "$1" = "configure" ]; then
     fi
     if [ ! -e /etc/meshcore-proxy/config.yaml ]; then
         install -m 0644 "$SHARE/proxy-config.yaml" /etc/meshcore-proxy/config.yaml
+    fi
+
+    # The statistics store: written by meshcore-stats, read by the tile (group meshcore-settings,
+    # setgid so new files keep the group). Never removed by the package.
+    install -d -o meshcore-stats -g meshcore-settings -m 2750 "$DATA"
+
+    # 0.1.0 -> 0.2.0: the node moves to 127.0.0.1:5990 and the proxy gets the app's own port 5991;
+    # the access ports stay exactly as they are. Each file is copied to <name>.pre-0.2.0 first.
+    # It changes nothing a second time, and nothing at all (with a warning) on files it does not
+    # recognise: the node and the existing ports then keep working, only the app's node settings
+    # and statistics stay empty until the files are fixed by hand.
+    if ! PYTHONPATH=/usr/lib/$PKG PYTHONDONTWRITEBYTECODE=1 python3 -s -m meshcore_node.migrate; then
+        echo "$PKG: settings left as they were (see above)" >&2
     fi
 
     # Enable on first install only; an administrator's disable survives upgrades.
@@ -72,7 +91,14 @@ if [ "$1" = "configure" ]; then
         if [ -z "$2" ]; then
             systemctl start "$NFT" $SERVICES || true
         else
-            systemctl try-restart "$NFT" $SERVICES || true
+            # The firewall first (it now guards the node's and the app's ports too), then the
+            # node and the proxy on their new ports.
+            systemctl try-restart "$NFT" || true
+            systemctl try-restart $SERVICES || true
+        fi
+        # The recorder runs only while enabled ("Record statistics" off disables it).
+        if systemctl --quiet is-enabled "$SAMPLER" 2>/dev/null; then
+            systemctl restart "$SAMPLER" || true
         fi
     fi
 fi
