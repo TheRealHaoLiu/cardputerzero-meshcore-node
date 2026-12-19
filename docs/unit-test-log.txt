@@ -1,4 +1,4 @@
-# python3 -m pytest -v tests (macOS, Python 3.11; trixie's 3.13 run is in container-upgrade-log.txt), 2026-12-19
+# python3 -m pytest -v tests at 215fd91 (macOS, Python 3.11; trixie's 3.13 run is in container-upgrade-log.txt), 2026-12-19
 ============================= test session starts ==============================
 platform darwin -- Python 3.11.7, pytest-9.2.0, pluggy-1.7.0 -- /private/tmp/claude-501/s/923002446239/scratchpad/build-meshcore-node/venv/bin/python
 rootdir: .
@@ -182,8 +182,47 @@ tests/test_store.py::test_clean_stop_flushes PASSED                      [ 96%]
 tests/test_store.py::test_prune_once_a_day_by_keep_for PASSED            [ 97%]
 tests/test_store.py::test_off_switch_writes_nothing PASSED               [ 97%]
 tests/test_store.py::test_off_switch_action_stops_and_disables PASSED    [ 98%]
-tests/test_store.py::test_reader_reads_while_writer_writes PASSED        [ 98%]
+tests/test_store.py::test_reader_reads_while_writer_writes FAILED        [ 98%]
 tests/test_store.py::test_rate_handles_counter_reset PASSED              [ 99%]
 tests/test_store.py::test_no_position_in_a_sample PASSED                 [100%]
 
-============================= 181 passed in 2.45s ==============================
+=================================== FAILURES ===================================
+____________________ test_reader_reads_while_writer_writes _____________________
+
+paths = Paths(node_conf=PosixPath('/private/var/folders/f2/jkn8d26x44sgl47wgvty6x1w0000gn/T/pytest-of-haoli/pytest-52/test_rea...ate/var/folders/f2/jkn8d26x44sgl47wgvty6x1w0000gn/T/pytest-of-haoli/pytest-52/test_reader_reads_while_writer0/ext_5v'))
+
+    def test_reader_reads_while_writer_writes(paths):
+        s = Store(paths.store)
+        s.write([(i, {"rx": i}) for i in range(100)])
+        errors, counts = [], []
+        stop = threading.Event()
+    
+        def reader():
+            while not stop.is_set():
+                rows = store.read_recent(paths.store, 0)
+                if rows is None:
+                    errors.append("unreadable")
+                else:
+                    counts.append(len(rows))
+        t = threading.Thread(target=reader)
+        t.start()
+        for k in range(30):
+>           s.write([(1000 + k * 10 + i, {"rx": i}) for i in range(10)])
+
+tests/test_store.py:123: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <meshcore_node.store.Store object at 0x107488710>
+rows = [(1070, '{"rx":0}'), (1071, '{"rx":1}'), (1072, '{"rx":2}'), (1073, '{"rx":3}'), (1074, '{"rx":4}'), (1075, '{"rx":5}'), ...]
+
+    def write(self, rows: Iterable[Tuple[int, Dict[str, Any]]]) -> int:
+        rows = [(int(t), json.dumps(d, separators=(",", ":"), sort_keys=True)) for t, d in rows]
+        if not rows:
+            return 0
+>       self.db.execute("BEGIN IMMEDIATE")
+E       sqlite3.OperationalError: disk I/O error
+
+meshcore_node/store.py:51: OperationalError
+=========================== short test summary info ============================
+FAILED tests/test_store.py::test_reader_reads_while_writer_writes - sqlite3.O...
+======================== 1 failed, 180 passed in 2.93s =========================

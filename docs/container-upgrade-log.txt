@@ -1,4 +1,4 @@
-# cardputerzero-meshcore-node_0.2.0-1_arm64.deb sha256 7df2f6e16a2083460318abcf6789d81db0e1f247b9298d3749eea6b6e025fa27
+# cardputerzero-meshcore-node_0.2.0-1_arm64.deb sha256 634a3e51695754070022892c266688eab0bed58c268e2a7300cb49ed99a8e998, built at 215fd91
 # tests/run-container-upgrade.sh dist localhost/mcn-trixie-systemd (tests/Containerfile.systemd), 2026-12-19
 == a) 0.1.0-1 as on the device
 PASS: 0.1.0-1 installs (exit 0)
@@ -47,9 +47,9 @@ active
 active
 active
 Result=success NRestarts=0 
-   | time=2026-12-19T03:14:51.511Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=1 error="dial tcp 127.0.0.1:5990: connect: connection refused"
-   | time=2026-12-19T03:14:52.371Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=1 error="dial tcp 127.0.0.1:5990: connect: connection refused"
-   | time=2026-12-19T03:14:54.373Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=2 error="dial tcp 127.0.0.1:5990: connect: connection refused"
+   | time=2026-12-19T03:23:37.018Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=1 error="dial tcp 127.0.0.1:5990: connect: connection refused"
+   | time=2026-12-19T03:23:37.834Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=1 error="dial tcp 127.0.0.1:5990: connect: connection refused"
+   | time=2026-12-19T03:23:39.835Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=2 error="dial tcp 127.0.0.1:5990: connect: connection refused"
 127.0.0.1:5022 127.0.0.1:5023 127.0.0.1:5991 127.0.0.1:9091 
 PASS: the proxy listens on 127.0.0.1:5991 (the app's port)
 PASS: nothing on 0.0.0.0
@@ -70,7 +70,7 @@ PASS: Cap watcher not left running
 == a) a node that crashes (Cap on) is still restarted
 PASS: crash with exit 1: restarted (2 restarts in 9 s at RestartSec=2)
 == a) the Cap watcher against a fake I2C device: one miss ignored, three act, Keep running records
-7 passed in 0.11s
+7 passed in 0.08s
 == a) statistics store: the recorder writes, the tile's group reads
 2750 meshcore-stats:meshcore-settings /var/lib/cardputerzero-meshcore-node
 PASS: data dir 2750 meshcore-stats:meshcore-settings
@@ -79,12 +79,12 @@ PASS: recorder running
    | Stopped cardputerzero-meshcore-sampler.service - MeshCore statistics recorder (a row a minute, written every 10 minutes).
 640 meshcore-stats:meshcore-settings /var/lib/cardputerzero-meshcore-node/app.db
 PASS: app.db 640 meshcore-stats:meshcore-settings
-PASS: clean stop wrote the held row(s): 3
+PASS: clean stop wrote the held row(s): 2
 PASS: no position in the store
 meshcore-settings:x:104:therealhaoliu
 uid=1000(therealhaoliu) gid=1000(therealhaoliu) groups=1000(therealhaoliu),104(meshcore-settings)
 writer: 2000 rows in 200 transactions
-reader: 11055 reads, 0 failed, up to 2003 rows
+reader: 12937 reads, 0 failed, up to 2002 rows
 PASS: uid 1000 (group meshcore-settings, not root) read the store throughout the writes
 PASS: a user outside the group cannot read it
 == b) dpkg --remove: data and settings kept, firewall table gone
@@ -124,4 +124,4 @@ PASS: uid 1000 in meshcore-settings
 Python 3.13.5
 ........................................................................ [ 79%]
 .....................................                                    [100%]
-181 passed in 3.77s
+181 passed in 3.71s
