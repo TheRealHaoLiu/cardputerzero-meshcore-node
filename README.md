@@ -3,48 +3,99 @@
 A MeshCore node for the M5Stack CardputerZero with the Cap LoRa-1262, as one `.deb`:
 
 - **the node**: the native Linux build of MeshCore (`meshcore-node.service`), Bluetooth LE for the
-  MeshCore phone apps and a local TCP port for other programs;
+  MeshCore phone apps and its own TCP port on loopback (127.0.0.1:5990) for the proxy;
 - **meshcore-proxy** (`meshcore-proxy.service`), unchanged, so several apps (MeshTerm, Home
-  Assistant, monitoring) can use the node at once, each through its own access port;
+  Assistant, monitoring) can use the node at once, each through its own TCP port;
+- **a statistics recorder** (`cardputerzero-meshcore-sampler.service`): a row of the node's
+  numbers once a minute, written to the SD card every 10 minutes, kept 7 days by default;
+- **a Cap watcher** (`cardputerzero-meshcore-capwatch.service`): while the node runs it reads the
+  Cap's I/O expander every 2 seconds and, by default, stops the node (and its 5 V) when the Cap
+  is pulled off;
 - **a launcher tile, "MeshCore Node"**, in the look of the launcher's own Settings (blue instead of
-  orange): turn the node, Bluetooth and the proxy on and off, pair a phone (the six-digit code is
-  shown large on the screen), and add, change and remove access ports with their permissions and
-  an optional list of allowed addresses. Every row has a one-line explanation and every top-level
-  item a longer page in plain words.
+  orange). It opens on **Status** (name, key, firmware, running or stopped, Cap, radio, Bluetooth,
+  network); left and right page through **Signal, Traffic, Packet types, Airtime, Mesh, Clients
+  and System**; ENTER opens **Settings**: Node (name, radio, TX power, position, send advert),
+  Bluetooth (pairing, with the six-digit code large on the screen), Network (ports, who may use
+  them and from where, the metrics port), Statistics, Service, and Help. Every row has a one-line
+  explanation and every section a longer page in plain words.
 
-Status: version 0.1.0, built for the CardputerZero's own app store. Screens: `docs/screens/`.
+Status: version 0.2.0, built for the CardputerZero's own app store. Screens: `docs/screens/`.
 
 ## How it works
 
 ```
-launcher tile  --(unix socket, group meshcore-settings)-->  helper (root, socket-activated)
-                                                              |-- systemctl: node, proxy
-                                                              |-- /etc/meshcore/meshcore.conf   (ble, ble_pairing)
-                                                              |-- /etc/meshcore-proxy/config.yaml (access ports)
-                                                              |-- BlueZ (Pairable, 2-minute window)
-                                                              `-- nftables table inet cardputerzero_meshcore_node
+launcher tile --(unix socket, group meshcore-settings)--> helper (root, socket-activated)
+      |                                                     |-- systemctl: node, proxy, recorder
+      |                                                     |-- /etc/meshcore/meshcore.conf       (ble, ble_pairing)
+      |                                                     |-- /etc/meshcore-proxy/config.yaml   (ports, metrics port)
+      |                                                     |-- /etc/cardputerzero-meshcore-node/settings.json
+      |                                                     |-- BlueZ (Pairable, 2-minute window)
+      |                                                     |-- nftables table inet cardputerzero_meshcore_node
+      |                                                     `-- the node, through the proxy on 127.0.0.1:5991
+      `-- reads /var/lib/cardputerzero-meshcore-node/app.db (graphs; read only)
+
+recorder (user meshcore-stats) -- once a minute: node stats via 5991, proxy metrics, path store,
+                                  unit states, node CPU and memory, battery, Cap --> app.db
 ```
 
 The helper is a small Python program that does only the actions in `meshcore_node/actions.py`,
 each a fixed function with validated input: there is no command runner and no shell. The tile
-needs no sudo. The allowed-address list of an access port is enforced by nftables (the proxy has
-no such setting): per port with a non-empty list, accept the listed addresses and reject the
-rest; an empty list is no rule. Ports are bound to loopback and this version does not offer
-opening one to the network.
+needs no sudo.
+
+**Ports.** Each port has a number, permissions (Read only, Chat, Manage contacts, Full control)
+and where it can be reached from: *This device only* (the proxy binds 127.0.0.1) or the network
+interfaces you tick (the proxy binds 0.0.0.0 and the app's nftables table accepts the port only
+from loopback and those interfaces, rejecting it everywhere else, IPv6 included). *Allowed from*
+narrows network traffic to listed addresses; loopback always passes. The metrics port works the
+same way (9091, this device only by default). Ports 5990 (the node) and 5991 (this app's own
+proxy port: full control without private-key export or factory reset) are hidden and refused.
+The companion protocol has no password: open a port only on a network you trust.
+
+**Node settings** go to the node through the app's port, never to the private key or factory
+reset. Each change shows the old and new value and asks first. A radio change is applied by the
+firmware at once (no restart) and is shown with a warning: the node hears no one until the
+other nodes match. The position shows only as *Set* or *Not set*; its numbers appear on its own
+page and are never stored, logged or recorded.
+
+**The Cap.** The node's start turns the Cap's 5 V on and checks the expander. With no Cap it
+turns the 5 V off again, the start fails once and systemd does not retry (exit status 3,
+`RestartPreventExitStatus`); a node that crashes with the Cap on is restarted as before. While
+the node runs, three missed reads in a row (6 seconds) either stop the node (*Turn off and stay
+off*, the default) or only note it (*Keep running*). `cap-lora-1262 check` reads the expander's
+ID and changes nothing.
+
+**Statistics.** One row a minute in SQLite (`/var/lib/cardputerzero-meshcore-node/app.db`,
+meshcore-stats:meshcore-settings, 0640 in a 2750 directory), held in memory and written in one
+transaction every 10 minutes and on a clean stop; rows older than *Keep for* (1, 7, 30 or 90 days)
+are deleted once a day. *Record statistics* off stops and disables the recorder; the graphs then
+say "Recording is off".
+
+## Upgrading from 0.1.0
+
+The upgrade keeps every existing port exactly (number, permissions, cursor group, flags) and
+adds none of yours. It moves the node to 127.0.0.1:5990 (`tcp_port` in
+`/etc/meshcore/meshcore.conf`, the proxy's `upstream`) and adds the app's own listener on 5991.
+Before it changes a file it copies it to `<name>.pre-0.2.0`. It runs once: a second run changes
+nothing. Files it does not recognise are left as they are, with a warning; the node and the
+existing ports keep working.
 
 ## What the package puts on the device
 
 | Path | What |
 |---|---|
-| `/usr/lib/cardputerzero-meshcore-node/` | `meshcore-node`, `meshcore-proxy`, `cap-lora-1262` (Cap power), the Python package `meshcore_node/`, `VENDORED` (commits and sha256 of the two binaries) |
+| `/usr/lib/cardputerzero-meshcore-node/` | `meshcore-node`, `meshcore-node-start` (refuses to start without the Cap), `meshcore-proxy`, `cap-lora-1262` (Cap power and check), the Python package `meshcore_node/`, `VENDORED` (commits and sha256 of the two binaries) |
 | `/usr/bin/cardputerzero-meshcore-node` | the tile's launcher script |
-| `/usr/lib/systemd/system/` | `meshcore-node.service`, `meshcore-proxy.service`, `cardputerzero-meshcore-helper.{socket,service}`, `cardputerzero-meshcore-nft.service` (loads the firewall table at boot) |
+| `/usr/lib/systemd/system/` | `meshcore-node.service`, `meshcore-proxy.service` (requires the firewall unit), `cardputerzero-meshcore-helper.{socket,service}`, `cardputerzero-meshcore-nft.service` (the firewall table), `cardputerzero-meshcore-sampler.service`, `cardputerzero-meshcore-capwatch.service` (runs with the node) |
 | `/usr/share/APPLaunch/` | the `.desktop` file and icon |
 | `/etc/meshcore/meshcore.conf`, `/etc/meshcore-proxy/config.yaml` | created by postinst **only if missing**; never dpkg conffiles, never overwritten |
+| `/etc/cardputerzero-meshcore-node/settings.json` | the app's own settings (reach, allowed-from, Cap policy, statistics); written by the helper |
+| `/var/lib/cardputerzero-meshcore-node/` | the statistics store |
 
-`/var/lib/meshcore` (the node's identity) is never touched by remove or purge. Users `meshcore`
-and `meshcore-proxy` are created if missing; the launcher's user is added to the group
-`meshcore-settings`. The package `Conflicts:` and `Replaces:` `meshcore-companion`.
+A fresh install has one port, 5000, this device only, full control. `/var/lib/meshcore` (the
+node's identity), the statistics and every settings file are never touched by remove or purge.
+Users `meshcore`, `meshcore-proxy` and `meshcore-stats` are created if missing; the launcher's
+user is added to the group `meshcore-settings`. The package `Conflicts:` and `Replaces:`
+`meshcore-companion`.
 
 ## Build
 
@@ -60,8 +111,11 @@ compiled on the device.
 ## Test
 
 ```sh
-python3 -m pytest tests            # helper: every action, and the inputs it must refuse
-python3 sandbox/walk.py            # tile + helper with a pretend system; PNGs in docs/screens/
+python3 -m pytest tests                  # helper actions, network model, migration, node settings
+                                         # (fake companion endpoint), Cap watcher (fake I2C), store
+python3 sandbox/walk.py                  # tile + helper + pretend node; PNGs in docs/screens/
+tests/nft-container-check.sh             # generated ruleset through nft -c -f (and a broken one)
+tests/run-container-upgrade.sh dist IMG  # 0.1.0 -> 0.2.0 upgrade, fresh install, Cap, store (systemd container)
 ```
 
 ## Licences
