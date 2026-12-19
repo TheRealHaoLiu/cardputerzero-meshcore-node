@@ -124,8 +124,7 @@ def make_paths(tmp_path: Path) -> Paths:
         (net / n / "operstate").write_text(state + "\n")
     return Paths(node_conf=tmp_path / "meshcore.conf", proxy_conf=tmp_path / "proxy.yaml",
                  state_dir=tmp_path / "state", run_dir=tmp_path / "run", data_dir=tmp_path / "data",
-                 proxy_paths=tmp_path / "paths.json", sys_net=net, battery=tmp_path / "bat",
-                 ext_5v=tmp_path / "ext_5v")
+                 proxy_paths=tmp_path / "paths.json", sys_net=net, battery=tmp_path / "bat")
 
 
 @pytest.fixture

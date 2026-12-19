@@ -5,7 +5,7 @@
 - the proxy's metrics (Prometheus text on the metrics port);
 - the proxy's path store (`paths.json`): nodes heard, with SNR, RSSI, hops and time;
 - systemd: unit states, the node's restarts and main PID; /proc: the node's CPU and memory;
-- the battery gauge (`bq27220-0`), the EXT 5 V switch and the Cap watcher's state file;
+- the battery gauge (`bq27220-0`), the 5 V state file written by cap-lora-1262 and the Cap watcher's state file;
 - `ss`: the peers of each TCP port; BlueZ: connected phones.
 
 Used by the helper (live view, as root) and by the sampler (once a minute, as its own user).
@@ -194,8 +194,10 @@ def cap(paths: Paths) -> Dict[str, Any]:
     except (OSError, ValueError):
         pass
     try:
-        out["power"] = int(paths.ext_5v.read_text().strip()) > 0
-    except (OSError, ValueError):
+        on = json.loads(paths.ext5v_state.read_text())["on"]
+        if isinstance(on, bool):
+            out["power"] = on
+    except (OSError, ValueError, KeyError, TypeError):
         pass
     return out
 

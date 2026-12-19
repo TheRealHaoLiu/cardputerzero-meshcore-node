@@ -48,7 +48,6 @@ class Paths:
     proxy_paths: Path = Path("/var/lib/meshcore-proxy/paths.json")
     sys_net: Path = Path("/sys/class/net")
     battery: Path = Path("/sys/class/power_supply/bq27220-0")
-    ext_5v: Path = Path("/sys/class/leds/ext_5v_out/brightness")
 
     @property
     def settings(self) -> Path:
@@ -61,3 +60,9 @@ class Paths:
     @property
     def cap_state(self) -> Path:
         return self.run_dir / "cap.json"
+
+    @property
+    def ext5v_state(self) -> Path:
+        """What cap-lora-1262 last wrote to the 5 V switch ({"on": bool, "at": unix time}). The
+        switch itself is never read: that read hits the internal expander and fails often."""
+        return self.run_dir / "ext5v.json"

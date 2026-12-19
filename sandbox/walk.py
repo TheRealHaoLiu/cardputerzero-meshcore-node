@@ -204,12 +204,12 @@ class Walk:
         (bat / "status").write_text("Discharging\n")
         paths = Paths(node_conf=t / "meshcore.conf", proxy_conf=t / "proxy.yaml", state_dir=t / "state",
                       run_dir=t / "run", data_dir=t / "data", proxy_paths=t / "paths.json", sys_net=net,
-                      battery=bat, ext_5v=t / "ext_5v")
+                      battery=bat)
         paths.node_conf.write_text(NODE_CONF)
         paths.proxy_conf.write_text(PROXY_YAML)
         paths.run_dir.mkdir()
         paths.cap_state.write_text(json.dumps({"cap": "attached", "at": time.time()}))
-        paths.ext_5v.write_text("255\n")
+        paths.ext5v_state.write_text(json.dumps({"on": True, "at": time.time()}))
         paths.data_dir.mkdir()
         now = int(time.time())
         fill_store(paths.store, now)

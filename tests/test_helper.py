@@ -93,7 +93,7 @@ def test_status(env):
     runner.replies[("systemctl", "is-active", "cardputerzero-meshcore-sampler.service")] = (0, "active")
     paths.run_dir.mkdir()
     paths.cap_state.write_text('{"cap": "attached", "at": 1}')
-    paths.ext_5v.write_text("255\n")
+    paths.ext5v_state.write_text('{"on": true, "at": 1}')
     st = actions.call("status", {})
     assert st == {"node_running": True, "node_boot": True, "node_restarts": 0, "proxy_running": False,
                   "bluetooth": True, "pairing_method": "justworks", "cap": "attached",

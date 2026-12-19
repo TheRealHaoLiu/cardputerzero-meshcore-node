@@ -11,17 +11,41 @@ start: `on` for meshcore-node.service (ExecStartPre, as root). When no Cap answe
        directory and exits 0: the node's start script then exits 3, the unit fails once and
        systemd does not try again (RestartPreventExitStatus=3). So a missing Cap never puts the
        5V on the bare header again and again; a node that crashes with the Cap on still restarts.
+
+Every write to the 5V switch is recorded in /run/cardputerzero-meshcore-node/ext5v.json
+({"on": true|false, "at": <unix time>}); the tile and the recorder read that file. Nothing reads
+the switch itself: that read goes to the internal expander, fails often, and is the suspect for
+the clock chip's retry loop.
 """
-import fcntl, os, sys, time
+import fcntl, json, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meshcore_node.cap import present  # noqa: E402
 
 LEDS = "/sys/class/leds/%s/brightness"
+RUN_DIR = "/run/cardputerzero-meshcore-node"
 
 def led(name, value):
     with open(LEDS % name, "w") as f:
         f.write(str(value))
+
+def record_5v(on):
+    """Record what was just written to the switch. The write has already happened and its result
+    is what the script returns, so a failure here is ignored."""
+    try:
+        os.makedirs(RUN_DIR, mode=0o755, exist_ok=True)
+        path = os.path.join(RUN_DIR, "ext5v.json")
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            f.write(json.dumps({"on": bool(on), "at": int(time.time())}) + "\n")
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+def switch_5v(on):
+    led("ext_5v_out", 1 if on else 0)
+    record_5v(on)
 
 def expander_pin0_high():
     fd = os.open("/dev/i2c-1", os.O_RDWR)
@@ -36,13 +60,13 @@ def expander_pin0_high():
         os.close(fd)
 
 def power_on():
-    led("ext_5v_out", 1)
+    switch_5v(True)
     led("ext_usb_gpio_fun", 0)
     time.sleep(0.1)
     try:
         expander_pin0_high()
     except OSError:
-        led("ext_5v_out", 0)
+        switch_5v(False)
         raise
 
 def start():
@@ -55,7 +79,7 @@ def start():
         power_on()
     except OSError as exc:
         try:
-            led("ext_5v_out", 0)
+            switch_5v(False)
         except OSError:
             pass
         os.makedirs(os.path.dirname(marker), exist_ok=True)
@@ -63,18 +87,22 @@ def start():
             f.write("%s\n" % exc)
         print("No Cap LoRa-1262 on the header (%s): the 5V is off; the node will not start" % exc)
 
-if sys.argv[1:] == ["off"]:
-    led("ext_5v_out", 0)
-elif sys.argv[1:] == ["on"]:
-    try:
-        power_on()
-    except OSError as exc:
-        sys.exit("No Cap LoRa-1262 on the header: %s" % exc)
-elif sys.argv[1:] == ["check"]:
-    ok = present()
-    print("attached" if ok else "not found")
-    sys.exit(0 if ok else 1)
-elif sys.argv[1:] == ["start"]:
-    start()
-else:
-    sys.exit(__doc__)
+def main(argv):
+    if argv == ["off"]:
+        switch_5v(False)
+    elif argv == ["on"]:
+        try:
+            power_on()
+        except OSError as exc:
+            sys.exit("No Cap LoRa-1262 on the header: %s" % exc)
+    elif argv == ["check"]:
+        ok = present()
+        print("attached" if ok else "not found")
+        sys.exit(0 if ok else 1)
+    elif argv == ["start"]:
+        start()
+    else:
+        sys.exit(__doc__)
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
