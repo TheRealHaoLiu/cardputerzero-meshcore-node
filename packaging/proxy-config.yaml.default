@@ -1,13 +1,13 @@
 # meshcore-proxy on the CardputerZero (cardputerzero-meshcore-node). Written by the package only
-# if this file is missing. The settings app rewrites the listeners list; other keys are kept.
-# It holds the one TCP slot of the native node (meshcore-node.service, 127.0.0.1:5000)
-# and gives each local client its own port. Bluetooth goes to the node directly.
-# LOOPBACK ONLY: the companion protocol has no password and the proxy has no login.
-# Do not bind a listener to the network without Hao's decision on how to guard it.
-# Ports follow the lab plan for this radio (5020-5024): +2 observer, +3 admin.
+# if this file is missing. The settings app rewrites the listeners and the metrics port; other
+# keys are kept.
+# It holds the one TCP slot of the native node (meshcore-node.service, 127.0.0.1:5990) and gives
+# each client its own port. Bluetooth goes to the node directly.
+# A port is on 127.0.0.1 (this device only) unless the settings app opens it on a network
+# interface; then the app's nftables table admits it from that interface only.
 upstream:
   type: tcp
-  address: "127.0.0.1:5000"
+  address: "127.0.0.1:5990"
   reconnect_delay: 2s
   command_timeout: 15s
 
@@ -23,15 +23,17 @@ metrics:
   bind: "127.0.0.1:9091"
 
 listeners:
-  - name: "observer"
-    role: "observer"
-    bind: "127.0.0.1:5022"          # read-only: checks over SSH
-    cursor_group: "observer"
-
-  - name: "meshterm"
+  - name: "access-1"
     role: "admin"
-    bind: "127.0.0.1:5023"          # MeshTerm on the Zero's own screen
-    cursor_group: "meshterm"
-    replay_rx_log_on_sync: true
+    bind: "127.0.0.1:5000"          # the port MeshCore apps expect (MeshTerm's default)
+    cursor_group: "access-1"
+    allow_private_key_export: false
+    allow_factory_reset: false
+
+  - name: "cardputerzero-tool"     # this app (settings helper, sampler); do not change
+    role: "admin"
+    bind: "127.0.0.1:5991"
+    cursor_group: "cardputerzero-tool"
+    replay_rx_log_on_sync: false
     allow_private_key_export: false
     allow_factory_reset: false

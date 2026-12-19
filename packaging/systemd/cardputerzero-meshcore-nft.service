@@ -1,5 +1,5 @@
 [Unit]
-Description=MeshCore access-port firewall rules (the app's own nftables table)
+Description=MeshCore port firewall rules (the app's own nftables table: each port only where the app opened it)
 Before=meshcore-proxy.service network.target
 After=local-fs.target
 

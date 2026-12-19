@@ -2,6 +2,9 @@
 Description=meshcore-proxy: share the MeshCore node's companion port (access ports; loopback unless configured)
 After=meshcore-node.service cardputerzero-meshcore-nft.service
 Wants=meshcore-node.service
+# No proxy without the app's firewall table: a port opened to a network is admitted only from the
+# interfaces (and addresses) chosen in the app, so the proxy does not start if the rules failed.
+Requires=cardputerzero-meshcore-nft.service
 
 [Service]
 User=meshcore-proxy

@@ -13,3 +13,6 @@ sx126x_dio3_tcxo_voltage = 1.8
 # phone pairs; justworks: the phone shows a Pair button.
 ble = true
 ble_pairing = passkey
+# The node's own port, loopback only: the proxy's upstream. Apps connect to the proxy's ports
+# (5000 by default), not here.
+tcp_port = 5990
