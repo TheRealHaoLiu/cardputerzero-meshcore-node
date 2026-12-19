@@ -19,7 +19,7 @@ A MeshCore node for the M5Stack CardputerZero with the Cap LoRa-1262, as one `.d
   them and from where, the metrics port), Statistics, Service, and Help. Every row has a one-line
   explanation and every section a longer page in plain words.
 
-Status: version 0.2.0, built for the CardputerZero's own app store. Screens: `docs/screens/`.
+Status: version 0.2.1, built for the CardputerZero's own app store. Screens: `docs/screens/`.
 
 ## How it works
 
@@ -60,9 +60,15 @@ page and are never stored, logged or recorded.
 **The Cap.** The node's start turns the Cap's 5 V on and checks the expander. With no Cap it
 turns the 5 V off again, the start fails once and systemd does not retry (exit status 3,
 `RestartPreventExitStatus`); a node that crashes with the Cap on is restarted as before. While
-the node runs, three missed reads in a row (6 seconds) either stop the node (*Turn off and stay
-off*, the default) or only note it (*Keep running*). `cap-lora-1262 check` reads the expander's
-ID and changes nothing.
+the node runs, the watcher reads the expander every 2 seconds. After a miss it reads the
+real-time clock on the same bus: if the clock is silent too, the bus is out and that is not a
+miss (the journal notes when the outage starts and ends); five misses in a row with the clock
+answering (about 10 seconds) either stop the node (*Turn off and stay off*, the default) or only
+note it (*Keep running*). With no clock on the machine it acts on 30 misses (about 60 seconds).
+Nothing reads the 5 V switch, because that read fails often on this hardware:
+`cap-lora-1262` records each write to it in `/run/cardputerzero-meshcore-node/ext5v.json` and the
+tile and the recorder read that file. `cap-lora-1262 check` reads the expander's ID and changes
+nothing.
 
 **Statistics.** One row a minute in SQLite (`/var/lib/cardputerzero-meshcore-node/app.db`,
 meshcore-stats:meshcore-settings, 0640 in a 2750 directory), held in memory and written in one
@@ -116,6 +122,7 @@ python3 -m pytest tests                  # helper actions, network model, migrat
 python3 sandbox/walk.py                  # tile + helper + pretend node; PNGs in docs/screens/
 tests/nft-container-check.sh             # generated ruleset through nft -c -f (and a broken one)
 tests/run-container-upgrade.sh dist IMG  # 0.1.0 -> 0.2.0 upgrade, fresh install, Cap, store (systemd container)
+tests/run-container-upgrade-021.sh dist IMG  # 0.2.0 -> 0.2.1 upgrade: settings.json byte-identical, same listeners
 ```
 
 ## Licences
