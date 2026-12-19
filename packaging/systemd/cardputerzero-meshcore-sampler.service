@@ -1,0 +1,26 @@
+[Unit]
+Description=MeshCore statistics recorder (a row a minute, written every 10 minutes)
+Documentation=https://github.com/TheRealHaoLiu/cardputerzero-meshcore-node
+After=meshcore-proxy.service
+
+[Service]
+Type=simple
+# Its own unprivileged user. The data directory (made by the package) is
+# meshcore-stats:meshcore-settings 2750, so the tile's group can read the store and nothing else can.
+User=meshcore-stats
+Group=meshcore-stats
+UMask=0027
+Environment=PYTHONPATH=/usr/lib/cardputerzero-meshcore-node PYTHONDONTWRITEBYTECODE=1 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/bin/python3 -s -m meshcore_node.sampler
+# SIGTERM: it writes what it holds, then exits.
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=60
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cardputerzero-meshcore-node
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

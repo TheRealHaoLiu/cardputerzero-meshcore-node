@@ -42,8 +42,11 @@ def test_actions_are_the_whole_list(env):
     actions = env[0]
     assert set(actions.ACTIONS) == {
         "status", "node_info", "node_running", "node_boot", "node_restart", "bluetooth",
-        "pairing_method", "pair_open", "pair_close", "pair_status", "proxy_running", "proxy_boot",
-        "ports", "port_add", "port_update", "port_remove", "allowed_set", "nft_apply"}
+        "pairing_method", "pair_open", "pair_close", "pair_status", "interfaces", "ports",
+        "port_add", "port_update", "port_remove", "port_reach", "allowed_set", "metrics_port",
+        "metrics_reach", "metrics_allowed", "nft_apply", "node_set_name", "node_set_radio",
+        "node_set_tx_power", "node_position", "node_set_position", "node_send_advert",
+        "stats_live", "stats_record", "stats_keep", "cap_policy"}
 
 
 # -- node and proxy units --------------------------------------------------------
@@ -53,10 +56,6 @@ def test_actions_are_the_whole_list(env):
     ("node_running", "meshcore-node.service", False, "stop"),
     ("node_boot", "meshcore-node.service", True, "enable"),
     ("node_boot", "meshcore-node.service", False, "disable"),
-    ("proxy_running", "meshcore-proxy.service", True, "start"),
-    ("proxy_running", "meshcore-proxy.service", False, "stop"),
-    ("proxy_boot", "meshcore-proxy.service", True, "enable"),
-    ("proxy_boot", "meshcore-proxy.service", False, "disable"),
 ])
 def test_unit_actions(env, cmd, unit, value, verb):
     actions, _, runner, _ = env
@@ -64,8 +63,7 @@ def test_unit_actions(env, cmd, unit, value, verb):
     assert runner.calls == [["systemctl", verb, unit]]
 
 
-@pytest.mark.parametrize("cmd", ["node_running", "node_boot", "proxy_running", "proxy_boot",
-                                 "bluetooth"])
+@pytest.mark.parametrize("cmd", ["node_running", "node_boot", "bluetooth", "stats_record"])
 @pytest.mark.parametrize("bad", ["true", 1, None, "; reboot"])
 def test_boolean_inputs_refused(env, cmd, bad):
     actions, _, runner, _ = env
@@ -83,15 +81,39 @@ def test_node_restart_and_failure(env):
         actions.call("node_running", {"value": False})
 
 
+def show(active="active", result="success", status=0, enabled="enabled", restarts=0, pid=4242):
+    return (0, f"MainPID={pid}\nNRestarts={restarts}\nResult={result}\nExecMainStatus={status}\n"
+               f"ActiveState={active}\nUnitFileState={enabled}\n")
+
+
 def test_status(env):
-    actions, _, runner, _ = env
-    runner.replies[("systemctl", "is-active", "meshcore-node.service")] = (0, "active")
-    runner.replies[("systemctl", "is-enabled", "meshcore-node.service")] = (0, "enabled")
+    actions, paths, runner, _ = env
+    runner.replies[("systemctl", "show", "meshcore-node.service")] = show()
     runner.replies[("systemctl", "is-active", "meshcore-proxy.service")] = (3, "inactive")
-    runner.replies[("systemctl", "is-enabled", "meshcore-proxy.service")] = (1, "disabled")
+    runner.replies[("systemctl", "is-active", "cardputerzero-meshcore-sampler.service")] = (0, "active")
+    paths.run_dir.mkdir()
+    paths.cap_state.write_text('{"cap": "attached", "at": 1}')
+    paths.ext_5v.write_text("255\n")
     st = actions.call("status", {})
-    assert st == {"node_running": True, "node_boot": True, "proxy_running": False,
-                  "proxy_boot": False, "bluetooth": True, "pairing_method": "justworks"}
+    assert st == {"node_running": True, "node_boot": True, "node_restarts": 0, "proxy_running": False,
+                  "bluetooth": True, "pairing_method": "justworks", "cap": "attached",
+                  "cap_power": True, "cap_policy": "stop", "record": True, "keep_days": 7,
+                  "sampler_running": True}
+
+
+@pytest.mark.parametrize("reply,cap_json,want", [
+    (show(active="failed", result="exit-code", status=3), None, "not found at start"),
+    (show(active="inactive"), '{"cap": "missing", "action": "stopped the node"}', "removed: node stopped"),
+    (show(), '{"cap": "missing", "action": "kept running"}', "missing"),
+    (show(active="inactive"), None, "not checked (5 V off)"),
+])
+def test_status_cap_text(env, reply, cap_json, want):
+    actions, paths, runner, _ = env
+    runner.replies[("systemctl", "show", "meshcore-node.service")] = reply
+    if cap_json:
+        paths.run_dir.mkdir()
+        paths.cap_state.write_text(cap_json)
+    assert actions.call("status", {})["cap"] == want
 
 
 # -- the node's settings file ----------------------------------------------------
@@ -121,7 +143,7 @@ def test_pairing_method(env):
 
 def test_settings_file_only_two_keys(env):
     _, paths, _, _ = env
-    for key in ("spi_dev", "lora_nss", "tcp_bind", "ble\nx"):
+    for key in ("spi_dev", "lora_nss", "tcp_bind", "tcp_port", "ble\nx"):
         with pytest.raises(confile.SettingsError):
             confile.set_key(paths.node_conf, key, "true")
     with pytest.raises(confile.SettingsError):
@@ -197,9 +219,13 @@ def test_pair_open_failure(env):
 
 def test_ports_list(env):
     actions = env[0]
-    ports = actions.call("ports", {})["ports"]
-    assert [(p["name"], p["port"], p["role"], p["local_only"], p["allowed"]) for p in ports] == [
-        ("observer", 5022, "observer", True, []), ("meshterm", 5023, "admin", True, [])]
+    res = actions.call("ports", {})
+    ports = res["ports"]
+    assert [(p["name"], p["port"], p["role"], p["local_only"], p["reach"], p["allowed"]) for p in ports] == [
+        ("observer", 5022, "observer", True, [], []), ("meshterm", 5023, "admin", True, [], [])]
+    # the app's own listener (5991) is not shown
+    assert res["metrics"] == {"port": 9091, "host": "127.0.0.1", "enabled": True, "reach": [],
+                              "allowed": [], "local_only": True}
 
 
 def test_port_add_update_remove(env):
@@ -209,7 +235,8 @@ def test_port_add_update_remove(env):
     cfg = yaml.safe_load(paths.proxy_conf.read_text())
     ln = cfg["listeners"][-1]
     assert ln == {"name": "access-1", "role": "chat", "bind": "127.0.0.1:5024", "cursor_group": "access-1"}
-    assert cfg["upstream"]["address"] == "127.0.0.1:5000" and cfg["metrics"]["bind"] == "127.0.0.1:9091"
+    assert cfg["upstream"]["address"] == "127.0.0.1:5990" and cfg["metrics"]["bind"] == "127.0.0.1:9091"
+    assert cfg["listeners"][2]["name"] == "cardputerzero-tool"  # kept
     assert ["systemctl", "try-restart", "meshcore-proxy.service"] in runner.calls
     actions.call("port_update", {"name": "access-1", "port": 5030, "role": "operator"})
     ln = yaml.safe_load(paths.proxy_conf.read_text())["listeners"][-1]
@@ -228,7 +255,7 @@ def test_admin_port_never_gets_dangerous_flags_on(env):
     assert ln["allow_private_key_export"] is False and ln["allow_factory_reset"] is False
 
 
-@pytest.mark.parametrize("bad", [0, 80, 1023, 65536, 5000, 9091, -1, "5024", 5024.5, None, True,
+@pytest.mark.parametrize("bad", [0, 80, 1023, 65536, 5990, 5991, 9091, -1, "5024", 5024.5, None, True,
                                  5022, 5023])
 def test_bad_ports_refused(env, bad):
     actions, paths, runner, _ = env
@@ -254,7 +281,7 @@ def test_bad_roles_refused(env, bad):
 def test_bad_names_refused(env, bad):
     actions, _, _, _ = env
     for cmd, args in (("port_update", {"port": 5030}), ("port_remove", {}),
-                      ("allowed_set", {"addresses": []})):
+                      ("allowed_set", {"addresses": []}), ("port_reach", {"interfaces": []})):
         with pytest.raises(validate.Invalid):
             actions.call(cmd, {"name": bad, **args})
 
@@ -274,7 +301,7 @@ def test_allowed_set_and_clear(env):
     assert not any(c[:2] == ["systemctl", "try-restart"] for c in runner.calls)
     actions.call("allowed_set", {"name": "observer", "addresses": []})
     assert actions.call("ports", {})["ports"][0]["allowed"] == []
-    assert json.loads((paths.state_dir / "allowed.json").read_text()) == {}
+    assert json.loads(paths.settings.read_text())["ports"] == {}
 
 
 @pytest.mark.parametrize("bad", ["", "not an ip", "999.1.1.1", "10.0.0.0/33", "0.0.0.0/0", "::/0",
@@ -284,7 +311,7 @@ def test_bad_addresses_refused(env, bad):
     arg = bad if isinstance(bad, list) else [bad]
     with pytest.raises(validate.Invalid):
         actions.call("allowed_set", {"name": "observer", "addresses": arg})
-    assert not (paths.state_dir / "allowed.json").exists() and runner.calls == []
+    assert not paths.settings.exists() and runner.calls == []
 
 
 def test_address_list_must_be_a_short_list(env):
@@ -301,29 +328,52 @@ def test_removing_a_port_drops_its_list(env):
     n = actions.call("port_add", {"port": 5024})["name"]
     actions.call("allowed_set", {"name": n, "addresses": ["10.1.1.1"]})
     actions.call("port_remove", {"name": n})
-    assert json.loads((paths.state_dir / "allowed.json").read_text()) == {}
+    assert json.loads(paths.settings.read_text())["ports"] == {}
 
 
 # -- nftables ruleset ------------------------------------------------------------
 
-def test_nft_ruleset_rules_only_for_listed_network_ports():
+def test_nft_ruleset_every_port_loopback_unless_reached():
     ports = [
-        {"name": "a", "port": 5022, "local_only": True, "allowed": ["10.0.0.1/32"]},   # loopback: none
-        {"name": "b", "port": 5024, "local_only": False, "allowed": []},               # empty: none
-        {"name": "c", "port": 5025, "local_only": False, "allowed": ["192.168.71.0/24", "fd00::/8"]},
+        {"port": 5990, "reach": [], "allowed": []},                       # the node: this device only
+        {"port": 5022, "reach": [], "allowed": ["10.0.0.1/32"]},          # list without reach: no effect
+        {"port": 5000, "reach": ["wlan0"], "allowed": []},                # open on wlan0 to anyone there
+        {"port": 5025, "reach": ["wlan0", "eth0"], "allowed": ["192.168.71.0/24", "fd00::/8"]},
     ]
     text = nft.ruleset(ports)
-    assert "tcp dport 5022" not in text and "tcp dport 5024" not in text
-    assert "tcp dport 5025 ip saddr { 192.168.71.0/24 } accept" in text
-    assert "tcp dport 5025 ip6 saddr { fd00::/8 } accept" in text
-    assert "tcp dport 5025 reject with tcp reset" in text
-    assert text.index("accept") < text.index("reject")  # listed addresses are accepted first
+    assert 'iifname "lo" tcp dport 5990 accept\n    tcp dport 5990 reject with tcp reset' in text
+    assert "10.0.0.1" not in text  # allowed applies to network traffic only
+    assert 'iifname "wlan0" tcp dport 5000 accept' in text
+    assert 'iifname { "eth0", "wlan0" } ip saddr 192.168.71.0/24 tcp dport 5025 accept' in text
+    assert 'iifname { "eth0", "wlan0" } ip6 saddr fd00::/8 tcp dport 5025 accept' in text
+    assert 'iifname { "eth0", "wlan0" } tcp dport 5025 accept' not in text  # narrowed by the list
+    for p in (5990, 5022, 5000, 5025):
+        assert text.count(f"tcp dport {p} reject with tcp reset") == 1
+        assert text.index(f'iifname "lo" tcp dport {p} accept') < text.index(f"tcp dport {p} reject")
     assert text.startswith("add table inet cardputerzero_meshcore_node\ndelete table inet")
+    assert "table inet cardputerzero_meshcore_node {" in text  # inet: IPv4 and IPv6
+
+
+def test_nft_ruleset_refuses_bad_input():
+    for bad in ({"port": 5000, "reach": ['wlan0" accept; #'], "allowed": []},
+                {"port": 5000, "reach": ["lo"], "allowed": []},
+                {"port": "5000; drop", "reach": [], "allowed": []},
+                {"port": 5000, "reach": ["wlan0"], "allowed": ["1.2.3.4 accept"]}):
+        with pytest.raises(validate.Invalid):
+            nft.ruleset([bad])
 
 
 def test_nft_ruleset_empty_just_drops_the_table():
     assert nft.ruleset([]) == ("add table inet cardputerzero_meshcore_node\n"
                                "delete table inet cardputerzero_meshcore_node\n")
+
+
+def test_guarded_ports_cover_node_listeners_and_metrics(env):
+    actions, paths, _, _ = env
+    from meshcore_node import proxycfg
+    got = {p["port"]: p for p in proxycfg.guarded_ports(paths)}
+    assert sorted(got) == [5022, 5023, 5990, 5991, 9091]
+    assert all(p["reach"] == [] for p in got.values())
 
 
 def test_nft_apply_feeds_ruleset_on_stdin(env):

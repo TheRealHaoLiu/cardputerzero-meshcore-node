@@ -15,7 +15,7 @@ class HelperGone(HelperError):
     """The helper is not reachable (not installed, no permission, or it went away)."""
 
 
-READ_ONLY = ("status", "node_info", "pair_status", "ports")  # safe to send again
+READ_ONLY = ("status", "node_info", "pair_status", "ports", "interfaces", "stats_live", "node_position")  # safe to send again
 
 
 class Client:
