@@ -186,10 +186,10 @@ class Pager(Page):
     def p_status(self, app: "App", d: ImageDraw.ImageDraw) -> str:
         info, st, live = app.info, app.st, app.live
         name = clean(str(info.get("name") or live.get("self", {}).get("name") or "")) or "..."
-        slide(d, (8, 36), name, font(18, True), 214, FG, self.since)
+        slide(d, (8, 35), name, font(17, True), 214, FG, self.since)
         running = st.get("node_running")
-        d.ellipse((232, 31, 241, 40), fill=GREEN if running else (110, 110, 110))
-        d.text((312, 36), "Running" if running else "Stopped", font=font(13), fill=FG if running else NEAR,
+        d.ellipse((232, 30, 241, 39), fill=GREEN if running else (110, 110, 110))
+        d.text((312, 35), "Running" if running else "Stopped", font=font(13), fill=FG if running else NEAR,
                anchor="rm")
         key = str(info.get("public_key", ""))
         fw = info.get("firmware")
@@ -205,17 +205,18 @@ class Pager(Page):
                      f" · {info['tx_power']} dBm")
         ports = sorted(app.ports, key=lambda p: p["port"])
         net = " · ".join(f"TCP {p['port']} {reach_text(p['reach'])}" for p in ports) or "no ports"
-        rows = [((8, 52, "Key", (key[:8] + "…" + key[-4:]) if key else "-", FG, 150),
-                 (164, 52, "Firmware", f"{fw} · {info.get('build_date', '')}" if fw else "-", FG, 150)),
-                ((8, 80, "LoRa Cap", cap, capc, 150), (164, 80, "Bluetooth", bt, FG, 150)),
-                ((8, 108, "Radio", radio, FG, 304),), ((8, 136, "Network", net, FG, 304),)]
-        for row in rows:
-            for x, y, label, value, color, w in row:
+        # Two rows of label-over-value pairs, then Radio and Network as one line each (label on
+        # the left, the value sliding when long), all clear of the hint line.
+        pairs = [((8, 48, "Key", (key[:8] + "…" + key[-4:]) if key else "-", FG),
+                  (164, 48, "Firmware", f"{fw} · {info.get('build_date', '')}" if fw else "-", FG)),
+                 ((8, 78, "LoRa Cap", cap, capc), (164, 78, "Bluetooth", bt, FG))]
+        for row in pairs:
+            for x, y, label, value, color in row:
                 d.text((x, y), label, font=font(10), fill=NEAR)
-                if w > 200:  # the full-width lines slide when long
-                    slide(d, (x, y + 19), value, font(13), w, color, self.since)
-                else:
-                    d.text((x, y + 11), fit(d, value, font(13), w), font=font(13), fill=color)
+                d.text((x, y + 14), fit(d, value, font(13), 150), font=font(13), fill=color)
+        for y, label, value in ((116, "Radio", radio), (138, "Network", net)):
+            d.text((8, y), label, font=font(10), fill=NEAR, anchor="lm")
+            slide(d, (62, y), value, font(13), 250, FG, self.since)
         return PAGER_HINT
 
     def _rows(self, app: "App") -> Optional[List[Tuple[int, Dict[str, Any]]]]:
@@ -302,17 +303,17 @@ class Pager(Page):
         stat(d, 8, 24, "Up", dur(up) if up else "-", FG)
         stat(d, 112, 24, "Transmit", num(txp, "{:.1f} %"), GREEN)
         stat(d, 216, 24, "Receive", num(rxp, "{:.1f} %"), FG)
-        stat(d, 8, 54, "TX air", dur(s["tx_air_s"]) if "tx_air_s" in s else "-", FG, 15)
-        stat(d, 112, 54, "RX air", dur(s["rx_air_s"]) if "rx_air_s" in s else "-", FG, 15)
-        stat(d, 216, 54, "Send queue", num(s.get("queue")), GREEN, 15)
-        d.text((8, 88), "Airtime use (%): transmit, receive", font=font(10), fill=NEAR)
+        stat(d, 8, 58, "TX air", dur(s["tx_air_s"]) if "tx_air_s" in s else "-", FG, 15)
+        stat(d, 112, 58, "RX air", dur(s["rx_air_s"]) if "rx_air_s" in s else "-", FG, 15)
+        stat(d, 216, 58, "Send queue", num(s.get("queue")), GREEN, 15)
+        d.text((8, 92), "Airtime use (%): transmit, receive", font=font(10), fill=NEAR)
         rows = self._rows(app)
         if rows is None:
-            off_box(d, (8, 100, 312, 152))
+            off_box(d, (8, 104, 312, 152))
         else:
             tx = [v / 60.0 * 100 for _, v in store.rate(rows, "txa")]  # air seconds per minute
             rx = [v / 60.0 * 100 for _, v in store.rate(rows, "rxa")]
-            graph(d, (8, 100, 312, 152), [(tx, FG), (rx, GREEN)], lo=0)
+            graph(d, (8, 104, 312, 152), [(tx, FG), (rx, GREEN)], lo=0)
         return PAGER_HINT
 
     def p_mesh(self, app: "App", d: ImageDraw.ImageDraw) -> str:
@@ -320,12 +321,12 @@ class Pager(Page):
         for x, label, key, color in ((8, "Nodes", "total", FG), (84, "Repeaters", "repeater", BLUE),
                                      (160, "Rooms", "room", YELLOW), (236, "Companions", "companion", GREEN)):
             stat(d, x, 24, label, num(cc.get(key)), color, 17, 74)
-        d.text((8, 64), "Heard lately", font=font(10), fill=NEAR)
+        d.text((8, 61), "Heard lately", font=font(10), fill=NEAR)
         for x, label in ((206, "SNR"), (244, "RSSI"), (274, "Hops"), (312, "Ago")):
-            d.text((x, 64), label, font=font(10), fill=NEAR, anchor="ra")
+            d.text((x, 61), label, font=font(10), fill=NEAR, anchor="ra")
         marked = False
         for n, h in enumerate(app.live.get("heard", [])[:5]):
-            y = 77 + n * 15
+            y = 74 + n * 16
             d.text((8, y), fit(d, clean(str(h["name"])) or "?", font(12), 150), font=font(12), fill=FG)
             snr = h["snr"]
             last_hop = h["hops"] not in (0, None)
