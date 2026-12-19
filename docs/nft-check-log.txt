@@ -1,7 +1,37 @@
+# tests/nft-container-check.sh, 2026-12-19
+add table inet cardputerzero_meshcore_node
+delete table inet cardputerzero_meshcore_node
+table inet cardputerzero_meshcore_node {
+  chain input {
+    type filter hook input priority 0; policy accept;
+    iifname "lo" tcp dport 5990 accept
+    tcp dport 5990 reject with tcp reset
+    iifname "lo" tcp dport 5022 accept
+    iifname { "eth0", "wlan0" } ip saddr 192.168.221.0/24 tcp dport 5022 accept
+    iifname { "eth0", "wlan0" } ip6 saddr fd00::/8 tcp dport 5022 accept
+    tcp dport 5022 reject with tcp reset
+    iifname "lo" tcp dport 5023 accept
+    tcp dport 5023 reject with tcp reset
+    iifname "lo" tcp dport 5991 accept
+    tcp dport 5991 reject with tcp reset
+    iifname "lo" tcp dport 5000 accept
+    iifname "wlan0" tcp dport 5000 accept
+    tcp dport 5000 reject with tcp reset
+    iifname "lo" tcp dport 9091 accept
+    iifname "wlan0" ip saddr 192.168.221.10/32 tcp dport 9091 accept
+    tcp dport 9091 reject with tcp reset
+  }
+}
+
+Trying to pull docker.io/library/debian:trixie...
+Getting image source signatures
+Copying blob sha256:9eeb2fc611872e0b9548f57d45db97ff33c103cc7aa489d2a5e9ff497a7a23c0
+Copying config sha256:6654f0a189191268f6ab2cfe0ede2273340ff2e6452999adad0a5eec2e9b7288
+Writing manifest to image destination
 nftables v1.1.3 (Commodore Bullmoose #4)
-PASS good ruleset checks
-PASS broken ruleset refused
+PASS good ruleset passes nft -c -f
+PASS broken ruleset refused by nft -c -f
 PASS loads twice (replaced, not stacked)
-rules for the two ports: 5
+reject rules (one per port): 6
 PASS empty ruleset drops the table
 PASS dropping an absent table is fine

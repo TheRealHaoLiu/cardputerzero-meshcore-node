@@ -1,0 +1,127 @@
+# cardputerzero-meshcore-node_0.2.0-1_arm64.deb sha256 7df2f6e16a2083460318abcf6789d81db0e1f247b9298d3749eea6b6e025fa27
+# tests/run-container-upgrade.sh dist localhost/mcn-trixie-systemd (tests/Containerfile.systemd), 2026-12-19
+== a) 0.1.0-1 as on the device
+PASS: 0.1.0-1 installs (exit 0)
+-- before:
+{"listeners": [{"bind": "127.0.0.1:5022", "cursor_group": "observer", "name": "observer", "role": "observer"}, {"allow_factory_reset": false, "allow_private_key_export": false, "bind": "127.0.0.1:5023", "cursor_group": "meshterm", "name": "meshterm", "replay_rx_log_on_sync": true, "role": "admin"}], "metrics": {"bind": "127.0.0.1:9091"}, "upstream": "127.0.0.1:5000"}
+
+== a) dpkg --install 0.2.0-1 (stdin closed: a prompt would fail it)
+   | cardputerzero-meshcore-node: /etc/meshcore-proxy/config.yaml: upstream 127.0.0.1:5990, listener cardputerzero-tool 127.0.0.1:5991; edited in place (comments kept)
+   | cardputerzero-meshcore-node: /etc/meshcore/meshcore.conf: tcp_port = 5990
+   | Created symlink '/etc/systemd/system/multi-user.target.wants/cardputerzero-meshcore-sampler.service' → '/usr/lib/systemd/system/cardputerzero-meshcore-sampler.service'.
+PASS: dpkg --install 0.2.0-1 exit 0, no prompt
+PASS: 0.2.0-1 installed
+-- after:
+{"listeners": [{"bind": "127.0.0.1:5022", "cursor_group": "observer", "name": "observer", "role": "observer"}, {"allow_factory_reset": false, "allow_private_key_export": false, "bind": "127.0.0.1:5023", "cursor_group": "meshterm", "name": "meshterm", "replay_rx_log_on_sync": true, "role": "admin"}, {"allow_factory_reset": false, "allow_private_key_export": false, "bind": "127.0.0.1:5991", "cursor_group": "cardputerzero-tool", "name": "cardputerzero-tool", "replay_rx_log_on_sync": false, "role": "admin"}], "metrics": {"bind": "127.0.0.1:9091"}, "upstream": "127.0.0.1:5990"}
+
+PASS: ports kept exactly (5022 observer, 5023 admin); none added but the app's 5991; upstream 5990
+PASS: node settings: tcp_port = 5990
+PASS: copies <name>.pre-0.2.0 equal the files before
+PASS: comments in the proxy settings kept
+644 root:root
+644 root:root
+== a) the migration a second time, and the same package again
+migrate exit 0
+{"todo": {"node_port": false, "upstream": false, "tool": false}, "problems": []}
+PASS: second dpkg --install 0.2.0-1 exit 0
+PASS: second run changed nothing (files and listing identical)
+== a) firewall: every port guarded, loopback only
+table inet cardputerzero_meshcore_node {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iifname "lo" tcp dport 5990 accept
+		tcp dport 5990 reject with tcp reset
+		iifname "lo" tcp dport 5022 accept
+		tcp dport 5022 reject with tcp reset
+		iifname "lo" tcp dport 5023 accept
+		tcp dport 5023 reject with tcp reset
+		iifname "lo" tcp dport 5991 accept
+		tcp dport 5991 reject with tcp reset
+		iifname "lo" tcp dport 9091 accept
+		tcp dport 9091 reject with tcp reset
+	}
+}
+PASS: 5022 5023 5990 5991 9091: lo accepted, rest refused
+active
+active
+active
+active
+Result=success NRestarts=0 
+   | time=2026-12-19T03:14:51.511Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=1 error="dial tcp 127.0.0.1:5990: connect: connection refused"
+   | time=2026-12-19T03:14:52.371Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=1 error="dial tcp 127.0.0.1:5990: connect: connection refused"
+   | time=2026-12-19T03:14:54.373Z level=warn msg="upstream dial failed" address=127.0.0.1:5990 attempt=2 error="dial tcp 127.0.0.1:5990: connect: connection refused"
+127.0.0.1:5022 127.0.0.1:5023 127.0.0.1:5991 127.0.0.1:9091 
+PASS: the proxy listens on 127.0.0.1:5991 (the app's port)
+PASS: nothing on 0.0.0.0
+== a) no Cap: the node fails once and is not restarted
+   right after start: Result=exit-code NRestarts=0 ExecMainStatus=3 ActiveState=failed 
+   (waiting 70 s: more than two RestartSec=30 periods)
+   70 s later:        Result=exit-code NRestarts=0 ExecMainStatus=3 ActiveState=failed 
+   |     led("ext_5v_out", 0)
+   |     ~~~^^^^^^^^^^^^^^^^^
+   |   File "/usr/lib/cardputerzero-meshcore-node/cap-lora-1262", line 23, in led
+   |     with open(LEDS % name, "w") as f:
+   |          ~~~~^^^^^^^^^^^^^^^^^^
+   | FileNotFoundError: [Errno 2] No such file or directory: '/sys/class/leds/ext_5v_out/brightness'
+   | meshcore-node.service: Control process exited, code=exited, status=1/FAILURE
+   | meshcore-node.service: Failed with result 'exit-code'.
+PASS: no Cap: exit 3, failed, NRestarts=0 after 70 s
+PASS: Cap watcher not left running
+== a) a node that crashes (Cap on) is still restarted
+PASS: crash with exit 1: restarted (2 restarts in 9 s at RestartSec=2)
+== a) the Cap watcher against a fake I2C device: one miss ignored, three act, Keep running records
+7 passed in 0.11s
+== a) statistics store: the recorder writes, the tile's group reads
+2750 meshcore-stats:meshcore-settings /var/lib/cardputerzero-meshcore-node
+PASS: data dir 2750 meshcore-stats:meshcore-settings
+PASS: recorder running
+   | cardputerzero-meshcore-sampler.service: Deactivated successfully.
+   | Stopped cardputerzero-meshcore-sampler.service - MeshCore statistics recorder (a row a minute, written every 10 minutes).
+640 meshcore-stats:meshcore-settings /var/lib/cardputerzero-meshcore-node/app.db
+PASS: app.db 640 meshcore-stats:meshcore-settings
+PASS: clean stop wrote the held row(s): 3
+PASS: no position in the store
+meshcore-settings:x:104:therealhaoliu
+uid=1000(therealhaoliu) gid=1000(therealhaoliu) groups=1000(therealhaoliu),104(meshcore-settings)
+writer: 2000 rows in 200 transactions
+reader: 11055 reads, 0 failed, up to 2003 rows
+PASS: uid 1000 (group meshcore-settings, not root) read the store throughout the writes
+PASS: a user outside the group cannot read it
+== b) dpkg --remove: data and settings kept, firewall table gone
+PASS: dpkg --remove exit 0
+PASS: statistics and settings kept
+PASS: nftables table removed
+PASS: install again after remove: exit 0
+PASS: kept settings used as they were
+== result: ALL PASS
+== b) fresh install of 0.2.0-1
+PASS: fresh dpkg --install exit 0
+{"listeners": [{"allow_factory_reset": false, "allow_private_key_export": false, "bind": "127.0.0.1:5000", "cursor_group": "access-1", "name": "access-1", "role": "admin"}, {"allow_factory_reset": false, "allow_private_key_export": false, "bind": "127.0.0.1:5991", "cursor_group": "cardputerzero-tool", "name": "cardputerzero-tool", "replay_rx_log_on_sync": false, "role": "admin"}], "metrics": {"bind": "127.0.0.1:9091"}, "upstream": "127.0.0.1:5990"}
+PASS: one port 5000, this device only, full control (no key export, no reset)
+PASS: node on 5990
+PASS: fresh install: no migration copies
+table inet cardputerzero_meshcore_node {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iifname "lo" tcp dport 5990 accept
+		tcp dport 5990 reject with tcp reset
+		iifname "lo" tcp dport 5000 accept
+		tcp dport 5000 reject with tcp reset
+		iifname "lo" tcp dport 5991 accept
+		tcp dport 5991 reject with tcp reset
+		iifname "lo" tcp dport 9091 accept
+		tcp dport 9091 reject with tcp reset
+	}
+}
+127.0.0.1:5000 127.0.0.1:5991 127.0.0.1:9091 
+PASS: 5000 listening on 127.0.0.1
+PASS: 5000: loopback accepted, rest refused
+PASS: no dpkg conffiles
+PASS: users meshcore, meshcore-proxy, meshcore-stats
+PASS: uid 1000 in meshcore-settings
+== result: ALL PASS
+== unit tests on trixie's python3
+Python 3.13.5
+........................................................................ [ 79%]
+.....................................                                    [100%]
+181 passed in 3.77s
