@@ -19,7 +19,7 @@ A MeshCore node for the M5Stack CardputerZero with the Cap LoRa-1262, as one `.d
   them and from where, the metrics port), Statistics, Service, and Help. Every row has a one-line
   explanation and every section a longer page in plain words.
 
-Status: version 0.2.1, built for the CardputerZero's own app store. Screens: `docs/screens/`.
+Status: version 0.2.2, built for the CardputerZero's own app store. Screens: `docs/screens/`.
 
 ## How it works
 
@@ -57,14 +57,19 @@ firmware at once (no restart) and is shown with a warning: the node hears no one
 other nodes match. The position shows only as *Set* or *Not set*; its numbers appear on its own
 page and are never stored, logged or recorded.
 
-**The Cap.** The node's start turns the Cap's 5 V on and checks the expander. With no Cap it
-turns the 5 V off again, the start fails once and systemd does not retry (exit status 3,
-`RestartPreventExitStatus`); a node that crashes with the Cap on is restarted as before. While
-the node runs, the watcher reads the expander every 2 seconds. After a miss it reads the
-real-time clock on the same bus: if the clock is silent too, the bus is out and that is not a
-miss (the journal notes when the outage starts and ends); five misses in a row with the clock
-answering (about 10 seconds) either stop the node (*Turn off and stay off*, the default) or only
-note it (*Keep running*). With no clock on the machine it acts on 30 misses (about 60 seconds).
+**The Cap.** The node's start turns the Cap's 5 V on and checks the expander. On this device the
+expander (0x43) and the clock chip (0x32) refuse every transfer for about 85 ms at the start of each
+wall-clock second, so a single read fails about 1 time in 10 with the Cap seated; the start check
+therefore reads the ID up to 3 times, 0.3 s apart (and retries the three register writes the same
+way). With no Cap it turns the 5 V off again after about 0.8 s, the start fails once and systemd
+does not retry (exit status 3, `RestartPreventExitStatus`); a node that crashes with the Cap on is
+restarted as before. While the node runs, the watcher reads only the expander, once every 2 seconds
+in the middle of a second (at 2k + 0.5 s on the wall clock), and after a miss reads once more
+0.3 s later, which cannot fall in the same window. Three failed looks in a row (about 6 seconds)
+either stop the node (*Turn off and stay off*, the default) or, with *Keep running*, nothing:
+that setting makes the watcher read nothing at all and the tile says *Not watched*. The watcher
+never reads the clock chip. The journal gets one line an hour with the looks made, the misses the
+recheck recovered and the failed looks.
 Nothing reads the 5 V switch, because that read fails often on this hardware:
 `cap-lora-1262` records each write to it in `/run/cardputerzero-meshcore-node/ext5v.json` and the
 tile and the recorder read that file. `cap-lora-1262 check` reads the expander's ID and changes
@@ -123,6 +128,7 @@ python3 sandbox/walk.py                  # tile + helper + pretend node; PNGs in
 tests/nft-container-check.sh             # generated ruleset through nft -c -f (and a broken one)
 tests/run-container-upgrade.sh dist IMG  # 0.1.0 -> 0.2.0 upgrade, fresh install, Cap, store (systemd container)
 tests/run-container-upgrade-021.sh dist IMG  # 0.2.0 -> 0.2.1 upgrade: settings.json byte-identical, same listeners
+tests/run-container-upgrade-022.sh dist IMG  # 0.2.1 -> 0.2.2 upgrade, and a fresh 0.2.2 install
 ```
 
 ## Licences
