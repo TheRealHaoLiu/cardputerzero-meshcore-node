@@ -1,16 +1,16 @@
  new Debian package, version 2.0.
- size 6297394 bytes: control archive=4544 bytes.
-    1124 bytes,    20 lines      control
-    4268 bytes,    46 lines      md5sums
-    4971 bytes,   105 lines   *  postinst             #!/bin/sh
-    1078 bytes,    20 lines   *  postrm               #!/bin/sh
-    1448 bytes,    26 lines   *  prerm                #!/bin/sh
+ size 6307916 bytes: control archive=4627 bytes.
+    1155 bytes,    20 lines      control
+    4457 bytes,    48 lines      md5sums
+    4971 bytes,   105 lines   *  postinst
+    1078 bytes,    20 lines   *  postrm
+    1487 bytes,    26 lines   *  prerm
  Package: cardputerzero-meshcore-node
- Version: 0.2.3-1
+ Version: 0.3.0-1
  Architecture: arm64
  Maintainer: Hao Liu <noreply@github.com>
- Installed-Size: 11315
- Depends: python3 (>= 3.13), python3 (<< 3.14), python3-pil, python3-numpy, python3-yaml, bluez, nftables, iproute2, libsystemd0, libc6 (>= 2.38), libstdc++6, libgcc-s1
+ Installed-Size: 11337
+ Depends: python3 (>= 3.13), python3 (<< 3.14), python3-pil, python3-numpy, python3-yaml, bluez, gpiod, fonts-noto-color-emoji, nftables, iproute2, libsystemd0, libc6 (>= 2.38), libstdc++6, libgcc-s1
  Conflicts: meshcore-companion
  Replaces: meshcore-companion
  Section: comm
