@@ -145,3 +145,48 @@ def test_a_failed_switch_write_raises_and_records_nothing(script, monkeypatch):
     with pytest.raises(OSError):
         script.switch_5v(True)
     assert not script.state.exists()
+
+
+# --- the switch is read back (2026-12-20: the expander refused an `off`) ----------------------
+
+class StuckSwitch:
+    """A switch that ignores the first `misses` writes (the expander refusing them)."""
+    def __init__(self, mod, misses):
+        self.mod, self.misses, self.writes = mod, misses, 0
+        self.path = mod.leds / SWITCH / "brightness"
+        self.path.write_text("255")                 # on, as the device reads it
+
+    def led(self, name, value):
+        if name != SWITCH:
+            return
+        self.writes += 1
+        if self.writes > self.misses:
+            self.path.write_text("255" if value else "0")
+
+
+def test_off_is_written_again_until_the_switch_reads_off(script, monkeypatch):
+    sw = StuckSwitch(script, misses=2)
+    sleeps = []
+    monkeypatch.setattr(script, "led", sw.led)
+    script.switch_5v(False, sleeps.append)
+    assert sw.writes == 3 and sleeps == [0.3, 0.3]
+    assert switch_value(script) == "0" and json.loads(script.state.read_text())["on"] is False
+
+
+def test_off_that_never_takes_exits_1_and_records_on(script, monkeypatch):
+    sw = StuckSwitch(script, misses=99)
+    monkeypatch.setattr(script, "led", sw.led)
+    with pytest.raises(SystemExit) as e:
+        script.main(["off"])
+    assert "did not switch off" in str(e.value.code)
+    assert sw.writes == script.SWITCH_TRIES == 10
+    assert json.loads(script.state.read_text())["on"] is True      # the record says what it reads
+
+
+def test_on_is_read_back_too(script, monkeypatch):
+    sw = StuckSwitch(script, misses=1)
+    sw.path.write_text("0")
+    monkeypatch.setattr(script, "led", sw.led)
+    script.switch_5v(True)
+    assert sw.writes == 2 and switch_value(script) == "255"
+

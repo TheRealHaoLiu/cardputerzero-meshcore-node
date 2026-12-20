@@ -3,7 +3,7 @@
 
 on:    EXT 5V on, the EXT pins as GPIO, then pin 0 of the Cap's expander (PI4IOE5V6408 at
        0x43 on I2C-1, the RF switch) high. Exit 1 when no Cap answers; the 5V goes off again.
-off:   EXT 5V off.
+off:   EXT 5V off. Exit 1 if the switch does not read off after the retries below.
 check: read the expander's ID and change nothing. Exit 0 when the Cap answers, 1 when not.
        The Cap answers only while the 5V is on, so with the node off this says "not found".
 
@@ -18,9 +18,15 @@ start: `on` for meshcore-node.service (ExecStartPre, as root). When no Cap answe
        systemd does not try again (RestartPreventExitStatus=3). So a missing Cap never puts the
        5V on the bare header again and again; a node that crashes with the Cap on still restarts.
 
-Every write to the 5V switch is recorded in /run/cardputerzero-meshcore-node/ext5v.json
-({"on": true|false, "at": <unix time>}); the tile and the recorder read that file. Nothing reads
-the switch itself; its state is in that file.
+The 5V switch is a pin of the board's own IO expander (m5ioe1 at 0x4f on I2C-1), and that chip
+can refuse a write too: on 2026-12-20 an `off` was refused (kernel "Failed to write output: -121")
+and the switch kept reading on, with the node stopped. So every switch is written, read back, and
+written again until it reads what was asked: up to 10 times, 0.3 s apart (about 3 s). If it never
+does, the script raises (`off` exits 1, so the unit's stop step fails where it can be seen).
+
+Every switch is recorded in /run/cardputerzero-meshcore-node/ext5v.json ({"on": true|false,
+"at": <unix time>}) with the state the switch read back; the tile and the recorder read that file.
+Only this script reads the switch itself.
 """
 import fcntl, json, os, sys, time
 
@@ -29,6 +35,7 @@ from meshcore_node import cap  # noqa: E402
 
 TRIES = 3
 RETRY_S = 0.3
+SWITCH_TRIES = 10          # the 5V switch: write, read back, again; about 3 s in all
 
 LEDS = "/sys/class/leds/%s/brightness"
 RUN_DIR = "/run/cardputerzero-meshcore-node"
@@ -36,6 +43,10 @@ RUN_DIR = "/run/cardputerzero-meshcore-node"
 def led(name, value):
     with open(LEDS % name, "w") as f:
         f.write(str(value))
+
+def read_led(name):
+    with open(LEDS % name) as f:
+        return int(f.read().strip() or "0")
 
 def record_5v(on):
     """Record what was just written to the switch. The write has already happened and its result
@@ -51,9 +62,26 @@ def record_5v(on):
     except OSError:
         pass
 
-def switch_5v(on):
-    led("ext_5v_out", 1 if on else 0)
-    record_5v(on)
+def switch_5v(on, sleep=None):
+    """Write the switch and read it back until it reads `on`; record what it reads. Raises
+    OSError when it never does (the last error, or "still reads ...")."""
+    last = None
+    for n in range(SWITCH_TRIES):
+        try:
+            led("ext_5v_out", 1 if on else 0)
+            if (read_led("ext_5v_out") > 0) == bool(on):
+                record_5v(on)
+                return
+            last = OSError("the 5V switch still reads %s" % ("off" if on else "on"))
+        except OSError as exc:
+            last = exc
+        if n < SWITCH_TRIES - 1:
+            (sleep or time.sleep)(RETRY_S)
+    try:
+        record_5v(read_led("ext_5v_out") > 0)
+    except OSError:
+        pass
+    raise last
 
 def retried(attempt, sleep=None):
     """Run attempt() up to TRIES times, RETRY_S apart; the first success wins, the last OSError is raised."""
@@ -118,7 +146,10 @@ def check_present(sleep=None):
 
 def main(argv):
     if argv == ["off"]:
-        switch_5v(False)
+        try:
+            switch_5v(False)
+        except OSError as exc:
+            sys.exit("The EXT 5V did not switch off: %s" % exc)
     elif argv == ["on"]:
         try:
             power_on()

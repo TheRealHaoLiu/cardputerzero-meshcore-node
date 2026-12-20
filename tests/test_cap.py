@@ -259,6 +259,8 @@ def wire(monkeypatch, script, fake, sleeps):
     monkeypatch.setattr(script.time, "sleep", sleeps.append)
     state = []
     monkeypatch.setattr(script, "led", lambda name, v: state.append((name, v)))
+    monkeypatch.setattr(script, "read_led", lambda name: next(
+        (v for n, v in reversed(state) if n == name), 0))
     monkeypatch.setattr(script, "record_5v", lambda on: None)
     # the three register writes as one group: replace the group's I/O with the fake
     real_open, real_ioctl, real_write, real_close = os.open, None, None, os.close
