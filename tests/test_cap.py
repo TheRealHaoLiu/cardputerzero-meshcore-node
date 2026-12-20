@@ -1,8 +1,11 @@
-"""The Cap watcher with a fake I2C device and a fake clock chip on the same bus: one miss is
-ignored; five in a row with the clock chip answering act; a silent clock chip means the bus is out,
-which is not a miss; Keep running does nothing but record; the state file is written only when the
-state changes; with no clock chip on the machine it acts on 30 misses."""
+"""The Cap watcher with a fake I2C device, a fake clock and a fake sleep (nothing really waits):
+the next look is always on the 2k + 0.5 s grid; a miss is rechecked 0.3 s later; three failed
+looks in a row stop the node, once; Keep running never reads the bus; the state file is written
+only on a change; the hourly line carries the counts; nothing in the package touches the clock chip.
+And the start script's ID read and writes are retried 0.3 s apart."""
 
+import importlib.machinery
+import importlib.util
 import json
 import os
 import subprocess
@@ -17,65 +20,51 @@ from meshcore_node import appsettings, cap
 ROOT = Path(__file__).resolve().parent.parent
 
 
-class FakeBus:
-    """The expander's ID register: 0xA2 (manufacturer bits 101) while seated, else no answer."""
-
-    def __init__(self, script):
-        self.script = list(script)  # True: answers, False: no answer
-        self.reads = 0
-
-    def __call__(self):
-        self.reads += 1
-        ok = self.script.pop(0) if self.script else True
-        if not ok:
-            raise OSError(121, "Remote I/O error")
-        return 0xA2
-
-
 @pytest.fixture
 def paths(tmp_path):
     return make_paths(tmp_path)
 
 
-class Look:
-    """One look at the bus: what the Cap does, and what the clock chip does (read only after a miss)."""
-    def __init__(self, cap_ok, ref_ok=True):
-        self.cap_ok, self.ref_ok = cap_ok, ref_ok
-
-
 class World:
-    """Drives a Watcher through a script of Looks and counts how often each chip was read."""
-    def __init__(self, paths, policy="stop", with_reference=True):
+    """A Watcher on a fake clock. ``answers`` says, per bus read, whether the Cap answers
+    (True/False); reads past the end of the script use ``default``."""
+
+    def __init__(self, paths, policy="stop", answers=(), default=True):
         st = appsettings.load(paths)
         st["cap_removed"] = policy
         appsettings.save(paths, st)
-        self.paths, self.stops, self.lines, self.ref_reads, self.cap_reads = paths, [], [], 0, 0
-        self.t = 100.0
-        self.cur = Look(True)
+        self.paths, self.stops, self.lines = paths, [], []
+        self.t = 1000.0
+        self.script, self.default = list(answers), default
+        self.read_times = []
+        self.sleeps = []
         self.w = cap.Watcher(paths, self.probe, lambda: self.stops.append(1), now=lambda: self.t,
-                             reference=self.ref if with_reference else None, log=self.lines.append)
+                             sleep=self.sleep, log=self.lines.append)
+
+    def sleep(self, s):
+        self.sleeps.append(s)
+        self.t += s
 
     def probe(self):
-        self.cap_reads += 1
-        if not self.cur.cap_ok:
+        self.read_times.append(self.t)
+        ok = self.script.pop(0) if self.script else self.default
+        if not ok:
             raise OSError(121, "Remote I/O error")
         return 0xA2
 
-    def ref(self):
-        self.ref_reads += 1
-        if not self.cur.ref_ok:
-            raise OSError(5, "Input/output error")
-        return "12:00:00\n"
-
-    def look(self, cap_ok, ref_ok=True):
-        self.cur = Look(cap_ok, ref_ok)
+    def step(self):
         self.w.step()
         self.t += 2.0
 
-    def run(self, cap_script, ref_ok=True):
-        for c in cap_script:
-            self.look(c, ref_ok)
+    def steps(self, n):
+        for _ in range(n):
+            self.step()
         return self
+
+    def set_policy(self, policy):
+        st = appsettings.load(self.paths)
+        st["cap_removed"] = policy
+        appsettings.save(self.paths, st)
 
     @property
     def state(self):
@@ -88,129 +77,231 @@ def test_present_reads_the_id():
     assert cap.present(lambda: (_ for _ in ()).throw(OSError(121, "Remote I/O error"))) is False
 
 
-def test_one_miss_is_ignored(paths):
-    w = World(paths).run([True, False, True, False, False, True])
-    assert w.stops == [] and w.state["cap"] == "attached"
+@pytest.mark.parametrize("now", [0.0, 0.49, 0.5, 0.51, 1.0, 1.99, 1000.0, 1000.5, 1001.3, 1779000001.77])
+def test_next_look_is_on_the_grid_and_at_most_2s_ahead(now):
+    t = cap.next_look(now)
+    assert 0 < t - now <= 2.0
+    assert (t - 0.5) / 2 == pytest.approx(round((t - 0.5) / 2), abs=1e-6)   # t = 2k + 0.5
+    assert t % 1 == pytest.approx(0.5, abs=1e-6)
 
 
-def test_four_misses_then_an_answer_do_nothing(paths):
-    w = World(paths).run([True, False, False, False, False, True, True])
-    assert w.stops == [] and not w.w.done and w.state["cap"] == "attached"
-    # and the count started over: four more misses still do nothing
-    w.run([False] * 4)
+def test_wait_for_next_look_sleeps_in_pieces_to_the_slot(paths):
+    w = World(paths)
+    w.t = 1000.1
+    w.w.wait_for_next_look()
+    assert w.t == pytest.approx(1000.5, abs=1e-6) and max(w.sleeps) <= 0.2 + 1e-9
+    w.sleeps.clear()
+    w.w.wait_for_next_look()          # exactly on the slot: waits for the next one, 2 s on
+    assert w.t == pytest.approx(1002.5, abs=1e-6) and max(w.sleeps) <= 0.2 + 1e-9
+
+
+def test_a_stopped_process_leaves_the_wait_at_once(paths):
+    w = World(paths)
+    w.w.alive = lambda: False
+    w.w.wait_for_next_look()
+    assert w.sleeps == []
+
+
+def test_a_look_that_answers_reads_once(paths):
+    w = World(paths).steps(5)
+    assert len(w.read_times) == 5 and w.state["cap"] == "attached" and w.stops == []
+
+
+def test_a_miss_is_rechecked_0_3s_later_and_recovers(paths):
+    w = World(paths, answers=[False, True])
+    w.w.step()
+    assert len(w.read_times) == 2
+    assert w.read_times[1] - w.read_times[0] == pytest.approx(0.3)
+    assert w.state["cap"] == "attached" and w.stops == [] and w.w.failed == 0
+    assert w.w.recovered == 1 and w.w.failed_total == 0
+
+
+def test_two_failed_looks_then_an_answer_do_nothing(paths):
+    w = World(paths, answers=[False, False, False, False, True])
+    w.steps(3)
+    assert w.stops == [] and not w.w.done and w.w.failed == 0 and w.state["cap"] == "attached"
+    # and the count started over: two more failed looks still do nothing
+    w.script, w.default = [False] * 4, True
+    w.steps(2)
     assert w.stops == []
 
 
-def test_five_misses_with_the_clock_alive_stop_the_node_once(paths):
-    w = World(paths).run([True] + [False] * 5)
+def test_three_failed_looks_stop_the_node_once(paths):
+    w = World(paths, default=False)
+    w.steps(2)
+    assert w.stops == [] and not w.w.done
+    w.step()
     assert w.stops == [1] and w.w.done
     assert w.state["cap"] == "missing" and w.state["action"] == "stopped the node"
-    w.run([False] * 10)             # done: nothing more happens
+    w.steps(10)                          # done: nothing more happens
     assert w.stops == [1]
+    assert len(w.read_times) == 6        # 3 looks x (read + recheck)
 
 
-def test_sixty_looks_with_both_silent_never_stop(paths):
-    w = World(paths).run([True])
-    w.run([False] * 60, ref_ok=False)
-    assert w.stops == [] and not w.w.done
-    assert w.state["cap"] == "attached"
-    starts = [l for l in w.lines if "not answering" in l]
-    assert len(starts) == 1 and not [l for l in w.lines if "answers again" in l]
-    w.look(True)                    # the bus is back
-    ends = [l for l in w.lines if "answers again" in l]
-    assert len(ends) == 1 and "120 s" in ends[0]
-    assert w.state["cap"] == "attached"
+def test_keep_running_never_reads_the_bus(paths):
+    w = World(paths, policy="keep", default=False).steps(100)
+    assert w.read_times == [] and w.stops == []
+    assert w.state["cap"] == "unwatched"
 
 
-def test_outage_ends_when_the_clock_answers_even_if_the_cap_does_not(paths):
-    w = World(paths).run([True])
-    w.run([False] * 3, ref_ok=False)
-    w.run([False] * 4)              # clock back, Cap silent: four misses, not enough
-    assert w.stops == []
-    assert len([l for l in w.lines if "answers again" in l]) == 1
-    w.look(False)                   # the fifth miss
-    assert w.stops == [1]
+def test_keep_to_stop_starts_polling_and_back_ends_it(paths):
+    w = World(paths, policy="keep").steps(3)
+    assert w.read_times == [] and w.state["cap"] == "unwatched"
+    w.set_policy("stop")
+    w.steps(3)
+    assert len(w.read_times) == 3 and w.state["cap"] == "attached"
+    w.set_policy("keep")
+    w.steps(3)
+    assert len(w.read_times) == 3 and w.state["cap"] == "unwatched"
 
 
-def test_clock_silence_in_the_middle_of_a_run_restarts_the_count(paths):
-    w = World(paths).run([True])
-    w.run([False] * 4)
-    w.look(False, ref_ok=False)     # bus out: count back to zero
-    w.run([False] * 4)
-    assert w.stops == []
-    w.look(False)
-    assert w.stops == [1]
-
-
-def test_the_clock_is_read_only_after_a_miss(paths):
-    w = World(paths).run([True] * 20)
-    assert w.ref_reads == 0 and w.cap_reads == 20
-    w.run([False] * 2)
-    assert w.ref_reads == 2
-
-
-def test_keep_running_records_and_does_not_stop(paths):
-    w = World(paths, policy="keep").run([True] + [False] * 5)
-    assert w.stops == [] and not w.w.done
-    assert w.state == {"cap": "missing", "action": "kept running", "at": w.state["at"]}
-    w.run([False] * 5)
-    assert w.stops == []
-    w.look(True)                    # it came back
-    assert w.state["cap"] == "attached"
-
-
-def test_no_reference_acts_on_thirty_misses_alone(paths):
-    w = World(paths, with_reference=False).run([True] + [False] * 29)
-    assert w.stops == [] and w.state["cap"] == "attached" and w.ref_reads == 0
-    w.look(False)
-    assert w.stops == [1]
-
-
-def test_an_answer_resets_the_count_with_no_reference(paths):
-    w = World(paths, with_reference=False).run([True] + [False] * 29)
-    w.look(True)
-    w.run([False] * 29)
-    assert w.stops == []
+def test_switching_to_keep_resets_the_failed_count(paths):
+    w = World(paths, default=False).steps(2)
+    assert w.w.failed == 2
+    w.set_policy("keep")
+    w.step()
+    w.set_policy("stop")
+    w.steps(2)
+    assert w.stops == [] and w.w.failed == 2
 
 
 def test_state_file_written_only_on_change(paths, monkeypatch):
     writes = []
     real = cap.write_atomic
     monkeypatch.setattr(cap, "write_atomic", lambda *a, **k: (writes.append(a[0]), real(*a, **k)))
-    World(paths).run([True] * 50)
+    World(paths).steps(50)
     assert len(writes) == 1
-    # a whole outage in the middle writes nothing either
     writes.clear()
-    w = World(paths).run([True] * 3)
-    n = len(writes)
-    w.run([False] * 20, ref_ok=False)
-    w.run([True] * 3)
-    assert len(writes) == n
+    World(paths, policy="keep").steps(50)
+    assert len(writes) == 1
 
 
-def test_policy_change_is_read_when_acting(paths):
-    w = World(paths, policy="keep")
-    w.run([False] * 5)
-    assert w.stops == []
-    st = appsettings.load(paths)
-    st["cap_removed"] = "stop"
-    appsettings.save(paths, st)
-    w.look(False)
-    assert w.stops == [1]
+def test_hourly_line_carries_the_three_counts(paths):
+    w = World(paths)
+    w.script = [True, False, True, False, False, True, False, False, True]
+    w.steps(3)                           # a look that answers; a miss recovered; a failed look
+    assert not [l for l in w.lines if "last hour" in l]
+    w.script, w.default = [], True
+    while w.t < 1000.0 + 3600 + 10:
+        w.step()
+    lines = [l for l in w.lines if "last hour" in l]
+    assert len(lines) == 1
+    assert "1 misses recovered" in lines[0] and "1 failed looks" in lines[0]
+    n = int(lines[0].split("hour ")[1].split(" looks")[0])
+    assert 1700 <= n <= 1801             # about 3600 s / 2 s
 
 
-def test_find_reference(tmp_path):
-    assert cap.find_reference(str(tmp_path / "rtc" / "rtc*" / "time")) is None
-    (tmp_path / "rtc" / "rtc0").mkdir(parents=True)
-    (tmp_path / "rtc" / "rtc0" / "time").write_text("12:00:00\n")
-    found = cap.find_reference(str(tmp_path / "rtc" / "rtc*" / "time"))
-    assert found and found.endswith("rtc0/time") and cap.read_reference(found) == "12:00:00\n"
-    with pytest.raises(OSError):
-        cap.read_reference(str(tmp_path / "gone"))
+def test_nothing_is_logged_unless_it_acts_or_the_hour_is_up(paths):
+    w = World(paths).steps(100)
+    assert w.lines == []
 
 
-def test_the_watcher_names_the_clock_chip_it_reads():
-    assert "1-0032" in cap.REFERENCE_GLOB and cap.MISSES_TO_ACT == 5 and cap.MISSES_TO_ACT_ALONE == 30
+def test_the_package_does_not_name_the_clock_chip():
+    bad = ("/sys/class/rtc", "1-0032", "hwclock")
+    for sub in ("meshcore_node", "packaging"):
+        for f in (ROOT / sub).rglob("*"):
+            if f.is_file() and f.suffix != ".pyc":
+                text = f.read_text(errors="ignore")
+                for b in bad:
+                    assert b not in text, "%s names %s" % (f, b)
+
+
+# -- cap-lora-1262: the ID read and the writes survive the dead tenth ---------------
+
+def load_script():
+    path = str(ROOT / "packaging" / "cap-lora-1262")
+    sys.path.insert(0, str(ROOT))
+    loader = importlib.machinery.SourceFileLoader("cap_lora_script", path)
+    spec = importlib.util.spec_from_loader("cap_lora_script", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+class FakeExpander:
+    """Fakes cap.read_id and the three register writes: ``id_script`` / ``write_script`` per attempt."""
+
+    def __init__(self, id_script, write_script=()):
+        self.ids, self.writes = list(id_script), list(write_script)
+        self.id_calls = self.write_calls = 0
+
+    def read_id(self):
+        self.id_calls += 1
+        if not (self.ids.pop(0) if self.ids else True):
+            raise OSError(121, "Remote I/O error")
+        return 0xA2
+
+    def write_all(self):
+        self.write_calls += 1
+        if not (self.writes.pop(0) if self.writes else True):
+            raise OSError(121, "Remote I/O error")
+
+
+def wire(monkeypatch, script, fake, sleeps):
+    monkeypatch.setattr(script.cap, "read_id", fake.read_id)
+    monkeypatch.setattr(script.time, "sleep", sleeps.append)
+    state = []
+    monkeypatch.setattr(script, "led", lambda name, v: state.append((name, v)))
+    monkeypatch.setattr(script, "record_5v", lambda on: None)
+    # the three register writes as one group: replace the group's I/O with the fake
+    real_open, real_ioctl, real_write, real_close = os.open, None, None, os.close
+    monkeypatch.setattr(script.os, "open", lambda *a, **k: 99)
+    monkeypatch.setattr(script.fcntl, "ioctl", lambda *a, **k: None)
+    monkeypatch.setattr(script.os, "close", lambda fd: None)
+
+    def fake_write(fd, data):
+        if len(data) == 2 and data[0] == 0x05:         # first write of the group
+            fake.write_all()
+    monkeypatch.setattr(script.os, "write", fake_write)
+    return state
+
+
+def test_start_survives_one_failed_id_read(monkeypatch, tmp_path):
+    script = load_script()
+    fake, sleeps = FakeExpander([False, True]), []
+    state = wire(monkeypatch, script, fake, sleeps)
+    monkeypatch.setenv("RUNTIME_DIRECTORY", str(tmp_path))
+    script.start()
+    assert fake.id_calls == 2 and not (tmp_path / "no-cap").exists()
+    assert ("ext_5v_out", 0) not in state and ("ext_5v_out", 1) in state
+    assert sleeps == [0.1, 0.3]                        # the 0.1 s settle, then one 0.3 s gap
+
+
+def test_start_survives_one_failed_write_group(monkeypatch, tmp_path):
+    script = load_script()
+    fake, sleeps = FakeExpander([True], [False, True]), []
+    state = wire(monkeypatch, script, fake, sleeps)
+    monkeypatch.setenv("RUNTIME_DIRECTORY", str(tmp_path))
+    script.start()
+    assert fake.write_calls == 2 and not (tmp_path / "no-cap").exists()
+    assert ("ext_5v_out", 0) not in state
+
+
+def test_start_with_no_cap_tries_3_times_then_turns_the_5v_off_once(monkeypatch, tmp_path):
+    script = load_script()
+    fake, sleeps = FakeExpander([False, False, False]), []
+    state = wire(monkeypatch, script, fake, sleeps)
+    monkeypatch.setenv("RUNTIME_DIRECTORY", str(tmp_path))
+    script.start()
+    assert fake.id_calls == 3
+    assert sleeps == [0.1, 0.3, 0.3]                   # gaps are 0.3 s
+    switch = [v for n, v in state if n == "ext_5v_out"]
+    assert switch == [1, 0, 0]       # on once, then off (start() switches off once more as its safety net)
+    assert (tmp_path / "no-cap").exists()
+
+
+def test_on_and_check_use_the_same_retry(monkeypatch, tmp_path):
+    script = load_script()
+    fake, sleeps = FakeExpander([False, False, True]), []
+    wire(monkeypatch, script, fake, sleeps)
+    assert script.check_present(lambda s: sleeps.append(s)) is True and fake.id_calls == 3
+    fake2 = FakeExpander([False, False, False])
+    wire(monkeypatch, script, fake2, sleeps)
+    assert script.check_present(lambda s: None) is False and fake2.id_calls == 3
+    fake3 = FakeExpander([False, True])
+    state = wire(monkeypatch, script, fake3, [])
+    script.power_on()
+    assert fake3.id_calls == 2 and ("ext_5v_out", 0) not in state
 
 
 def test_cap_script_start_without_cap_leaves_marker_and_exits_0(tmp_path):

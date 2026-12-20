@@ -87,8 +87,10 @@ class Actions:
         cap_text = "not checked"
         if nu["active"] == "active" and cap.get("cap") == "attached":
             cap_text = "attached"
-        elif cap.get("cap") == "missing":
-            cap_text = "removed: node stopped" if cap.get("action") == "stopped the node" else "missing"
+        elif cap.get("cap") == "unwatched" and running:
+            cap_text = "Not watched"
+        elif cap.get("cap") == "missing" and cap.get("action") == "stopped the node":
+            cap_text = "removed: node stopped"
         elif not running and nu["result"] == "exit-code" and nu["exit_status"] == NO_CAP_EXIT:
             cap_text = "not found at start"
         elif not running:

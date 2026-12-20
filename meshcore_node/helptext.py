@@ -97,10 +97,10 @@ PAGES = {
     ],
     "Service": [
         "Node running turns the MeshCore node on or off. Off turns the Cap's 5 V off too.",
-        "When the Cap is removed: with Turn off and stay off, the node stops about 10 seconds after "
+        "When the Cap is removed: with Turn off and stay off, the node stops about 6 seconds after "
         "the Cap comes off, so the 5 V is off when you put it back (a pin out of place then "
         "does no harm). Seat the Cap, then turn the node on.",
         "The Cap cannot be seen with the 5 V off, so the node never looks for it by itself.",
-        "Keep running only notes that the Cap is gone and leaves the 5 V on.",
+        "Keep running does not check for the Cap and leaves the 5 V on.",
     ],
 }

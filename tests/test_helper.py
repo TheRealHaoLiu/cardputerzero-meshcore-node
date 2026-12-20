@@ -104,7 +104,8 @@ def test_status(env):
 @pytest.mark.parametrize("reply,cap_json,want", [
     (show(active="failed", result="exit-code", status=3), None, "not found at start"),
     (show(active="inactive"), '{"cap": "missing", "action": "stopped the node"}', "removed: node stopped"),
-    (show(), '{"cap": "missing", "action": "kept running"}', "missing"),
+    (show(), '{"cap": "unwatched"}', "Not watched"),
+    (show(active="inactive"), '{"cap": "unwatched"}', "not checked (5 V off)"),
     (show(active="inactive"), None, "not checked (5 V off)"),
 ])
 def test_status_cap_text(env, reply, cap_json, want):
