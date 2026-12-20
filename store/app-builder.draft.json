@@ -1,0 +1,40 @@
+{
+  "package_name": "cardputerzero-meshcore-node",
+  "version": "0.3.0",
+  "app_name": "MeshCore Node",
+  "bin_name": "cardputerzero-meshcore-node",
+  "description": "MeshCore node, proxy and settings app for the CardputerZero (Cap LoRa-1262)",
+  "store": {
+    "summary": "MeshCore companion node for the Cap LoRa-1262: Bluetooth, Wi-Fi ports, settings",
+    "description": "A MeshCore node for the CardputerZero with the Cap LoRa-1262. It runs the native Linux build of MeshCore, pairs with the MeshCore phone app over Bluetooth, and offers TCP ports (through meshcore-proxy) for apps such as MeshTerm or Home Assistant. The tile shows the node's status and graphs (signal, traffic, airtime, mesh, clients) and has settings for the name, radio, transmit power, Bluetooth pairing, network ports and what happens when the Cap is removed. Needs the Cap LoRa-1262 with its antenna attached. You are responsible for using frequencies and power allowed where you are. Cannot be installed together with the MeshCore Companion app: both drive the same radio.",
+    "categories": [
+      "Radio & Comms",
+      "Hardware & IoT"
+    ],
+    "screenshots": [
+      "store/screenshots/01-status.png",
+      "store/screenshots/02-settings-menu.png",
+      "store/screenshots/03-bluetooth.png",
+      "store/screenshots/04-network.png",
+      "store/screenshots/05-signal-statistics.png",
+      "store/screenshots/06-service.png"
+    ],
+    "icon": "assets/store-icon-256.png",
+    "license": "Apache-2.0",
+    "source_repo": "https://github.com/TheRealHaoLiu/cardputerzero-meshcore-node",
+    "author": {
+      "github": "TheRealHaoLiu",
+      "display_name": "Hao Liu"
+    },
+    "share_code": "",
+    "permissions": {
+      "camera": false,
+      "microphone": false,
+      "imu": false,
+      "network": true,
+      "additional_hardware": true,
+      "background_service": true,
+      "external_display": false
+    }
+  }
+}
