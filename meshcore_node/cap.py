@@ -33,7 +33,6 @@ import fcntl
 import json
 import math
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -232,8 +231,12 @@ def _gpioget(chip: str, lines: "list[int]", bias: str) -> Optional[Dict[int, int
         return None
     if p.returncode != 0:
         return None
-    got = {int(m.group(1)): int(m.group(2)) for m in re.finditer(r'"?(\d+)"?=(\d)', p.stdout)}
-    return got if set(got) == set(lines) else None
+    # With --numeric, gpioget (libgpiod 2.2.1 on the device) prints only the values, in the order
+    # the lines were asked for: "0 0". Measured 2026-12-20; the "22"=1 form is without --numeric.
+    vals = p.stdout.split()
+    if len(vals) != len(lines) or any(v not in ("0", "1") for v in vals):
+        return None
+    return {n: int(v) for n, v in zip(lines, vals)}
 
 
 def read_header(chip: str, busy: int, dio: int) -> str:

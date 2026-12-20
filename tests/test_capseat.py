@@ -206,8 +206,9 @@ def _fake_gpioget(monkeypatch, stdout, rc=0):
 
 
 @pytest.mark.parametrize("out,want", [
-    ('"22"=1 "23"=1\n', "empty"), ('"22"=0 "23"=0\n', "seated"),
-    ('"22"=0 "23"=1\n', "unknown"), ('22=active 23=active\n', "unknown"), ("", "unknown"),
+    # the device's real output with --numeric (gpioget 2.2.1, measured 2026-12-20): values only
+    ("1 1\n", "empty"), ("0 0\n", "seated"), ("0 1\n", "unknown"), ("1\n", "unknown"),
+    ("1 1 1\n", "unknown"), ('"22"=1 "23"=1\n', "unknown"), ("", "unknown"),
 ])
 def test_read_header(monkeypatch, out, want):
     calls = _fake_gpioget(monkeypatch, out)
@@ -218,12 +219,12 @@ def test_read_header(monkeypatch, out, want):
 
 
 def test_read_header_failure_is_unknown(monkeypatch):
-    _fake_gpioget(monkeypatch, '"22"=1 "23"=1\n', rc=1)
+    _fake_gpioget(monkeypatch, "1 1\n", rc=1)
     assert cap.read_header("/dev/gpiochip0", 22, 23) == "unknown"
 
 
 def test_release_requests_the_two_lines_with_the_bias_off(monkeypatch):
-    calls = _fake_gpioget(monkeypatch, '"22"=1 "23"=1\n')
+    calls = _fake_gpioget(monkeypatch, "1 1\n")
     cap.release_lines("/dev/gpiochip0", 22, 23)
     argv = calls[0]
     assert argv[argv.index("--bias") + 1] == "disabled" and [a for a in argv if a.isdigit()] == ["22", "23"]
