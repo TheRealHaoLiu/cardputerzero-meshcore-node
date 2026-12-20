@@ -12,8 +12,10 @@ Files: usr/lib/cardputerzero-meshcore-node/meshcore-node
 Copyright: 2025 Scott Powell / rippleradios.com, and the MeshCore contributors
 License: MIT
  The full text is in /usr/share/doc/cardputerzero-meshcore-node/licenses/MeshCore-MIT.txt.
- The program is the native Linux build of MeshCore. It is built with RadioLib (MIT, Jan Gromes),
- Crypto (rweather, MIT), CayenneLPP (MIT), base64 (Densaugeo, MIT) and ed25519 (Orson Peters,
+ The program is the native Linux build of MeshCore. It links RadioLib (MIT, Jan Gromes;
+ licenses/RadioLib-MIT.txt), Crypto (MIT, Southern Storm Software; the library ships no licence
+ file, each source file carries the MIT notice), CayenneLPP (MIT; licenses/CayenneLPP-MIT.txt),
+ base64 (Densaugeo, MIT, header only; licenses/base64-MIT.txt) and ed25519 (Orson Peters,
  zlib-style; licenses/ed25519-Orson-Peters-zlib.txt), which the MeshCore build pulls in.
 
 Files: usr/lib/cardputerzero-meshcore-node/meshcore-proxy

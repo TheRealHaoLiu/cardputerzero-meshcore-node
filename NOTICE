@@ -6,9 +6,16 @@ helper, the packaging and the build scripts in this repository.
 The package also ships, unchanged, programs it does not own:
 
   * The MeshCore node, the native Linux build from github.com/meshcore-dev/MeshCore (pull request
-    #4093, branch v1.19.0-linux-review-fixes at 90db8cab of github.com/TheRealHaoLiu/MeshCore). MIT License, Copyright (c)
-    2025 Scott Powell / rippleradios.com. licenses/MeshCore-MIT.txt. Built with RadioLib, Crypto,
-    CayenneLPP, base64 (MIT) and ed25519 (Orson Peters, zlib-style, licenses/ed25519-Orson-Peters-zlib.txt).
+    #4093). The binary is built from commit 093b7b90 of branch v1.19.0-linux-review-fixes of
+    github.com/TheRealHaoLiu/MeshCore (not yet pushed to the public fork). MIT License,
+    Copyright (c) 2025 Scott Powell / rippleradios.com. licenses/MeshCore-MIT.txt. The build links
+    these libraries, each under its own licence in licenses/:
+      - RadioLib (Jan Gromes, MIT) licenses/RadioLib-MIT.txt
+      - Crypto (Southern Storm Software, MIT). The library ships no licence file; every one of its
+        source files carries the MIT notice "Copyright (C) 2015 Southern Storm Software, Pty Ltd".
+      - CayenneLPP (MIT) licenses/CayenneLPP-MIT.txt
+      - base64 (Densaugeo, MIT, header only) licenses/base64-MIT.txt
+      - ed25519 (Orson Peters, zlib-style) licenses/ed25519-Orson-Peters-zlib.txt
   * meshcore-proxy v0.1.0 (github.com/mhutchinson/meshcore-proxy). Apache License 2.0.
     licenses/meshcore-proxy-Apache-2.0.txt. Built from its unmodified source with its vendored
     modules (gopkg.in/yaml.v3, MIT and Apache-2.0).
