@@ -3,7 +3,7 @@ may read it: it holds no secret and no position).
 
     {"ports":   {"<listener name>": {"reach": ["wlan0"], "allowed": ["192.168.1.0/24"]}},
      "metrics": {"reach": [], "allowed": []},
-     "cap_removed": "stop", "record": true, "keep_days": 7}
+     "cap_removed": "restore", "record": true, "keep_days": 7}
 
 `reach` is a list of network interfaces (empty: this device only); `allowed` narrows network
 traffic to those addresses (empty: anyone on the listed interfaces). The proxy has no setting for

@@ -42,7 +42,7 @@ ROW = {
     # Service
     "Node running": "Turns the MeshCore node on or off. Off also turns the Cap's 5 V off.",
     "Start at boot": "Start the node by itself whenever the device powers up.",
-    "When the Cap is removed": "Turn off and stay off makes it safe to put the Cap back. Then turn the node on.",
+    "When the Cap is removed": "Turn off, on again when back stops the node and starts it again when a Cap is seated.",
     "Restart": "Stop and start the node. Try it if the phone app cannot connect.",
 }
 
@@ -97,10 +97,13 @@ PAGES = {
     ],
     "Service": [
         "Node running turns the MeshCore node on or off. Off turns the Cap's 5 V off too.",
-        "When the Cap is removed: with Turn off and stay off, the node stops about 6 seconds after "
-        "the Cap comes off, so the 5 V is off when you put it back (a pin out of place then "
-        "does no harm). Seat the Cap, then turn the node on.",
-        "The Cap cannot be seen with the 5 V off, so the node never looks for it by itself.",
+        "When the Cap is removed: the node stops about 6 seconds after the Cap comes off, and the "
+        "5 V goes off, so a pin out of place does no harm.",
+        "Turn off, on again when back then waits with the 5 V off. When the header has been empty "
+        "and a Cap is seated, it turns the 5 V on, checks that it is the Cap LoRa-1262 and starts "
+        "the node. Another Cap gets one try for each seating; the 5 V goes off again at once.",
+        "Turn off and stay off waits for you: seat the Cap, then turn the node on.",
+        "If you turn the node on or off yourself, it does not start by itself.",
         "Keep running does not check for the Cap and leaves the 5 V on.",
     ],
 }

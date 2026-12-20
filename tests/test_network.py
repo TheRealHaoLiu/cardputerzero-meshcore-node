@@ -111,7 +111,7 @@ def test_settings_file_bad_entries_dropped(env):
     assert st["ports"]["observer"] == {"reach": [], "allowed": []}  # one bad item drops the list
     assert st["ports"]["meshterm"] == {"reach": ["wlan1"], "allowed": ["10.0.0.0/8"]}
     assert st["metrics"] == {"reach": [], "allowed": []}
-    assert (st["cap_removed"], st["record"], st["keep_days"]) == ("stop", True, 7)
+    assert (st["cap_removed"], st["record"], st["keep_days"]) == ("restore", True, 7)
 
 
 def test_interfaces(env):

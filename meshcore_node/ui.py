@@ -11,6 +11,7 @@ from typing import Any, Callable, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw
 
+from . import emoji
 from .screen import H, W, font
 
 BG, FG, BAND = (0, 0, 0), (255, 255, 255), (40, 40, 40)
@@ -23,21 +24,22 @@ SLIDING = {"on": False}
 
 
 def clean(text: str) -> str:
-    """Drop characters the launcher's font cannot draw (emoji in node names)."""
+    """The text for a name on screen. Emoji stay when the emoji font is installed (they are drawn
+    by ``emoji.draw``); without it the characters the launcher's font cannot draw are dropped."""
+    if emoji.available():
+        return text.strip()
     return "".join(c for c in text if ord(c) < 0x10000).strip()
 
 
 def boxed(text: str) -> str:
-    """Show characters the font cannot draw as a box (where they are kept, as in a name edit)."""
+    """Show characters nothing can draw as a box (where they are kept, as in a name edit)."""
+    if emoji.available():
+        return text
     return "".join(c if ord(c) < 0x10000 else "\u25a1" for c in text)
 
 
 def fit(d: ImageDraw.ImageDraw, text: str, fnt, maxw: int) -> str:
-    if d.textlength(text, font=fnt) <= maxw:
-        return text
-    while text and d.textlength(text + "…", font=fnt) > maxw:
-        text = text[:-1]
-    return text + "…"
+    return emoji.fit(d, text, fnt, maxw)
 
 
 def wrap(d: ImageDraw.ImageDraw, text: str, fnt, maxw: int) -> List[str]:
@@ -56,9 +58,9 @@ def slide(d: ImageDraw.ImageDraw, xy: Tuple[int, int], text: str, fnt, maxw: int
           since: float, anchor: str = "lm") -> None:
     """Text in a box ``maxw`` wide; when it is wider, it slides left and back, clipped to the box.
     ``anchor`` "lm" (left) or "mm" (centred) for text that fits."""
-    width = d.textlength(text, font=fnt)
+    width = emoji.width(d, text, fnt)
     if width <= maxw:
-        d.text(xy, text, font=fnt, fill=fill, anchor=anchor)
+        emoji.draw(d, xy, text, fnt, fill, anchor)
         return
     SLIDING["on"] = True
     over = width - maxw
@@ -68,7 +70,7 @@ def slide(d: ImageDraw.ImageDraw, xy: Tuple[int, int], text: str, fnt, maxw: int
     x0 = xy[0] - maxw // 2 if anchor == "mm" else xy[0]
     h = int(getattr(fnt, "size", 12) * 1.6) + 4
     layer = Image.new("RGBA", (int(maxw), h), (0, 0, 0, 0))
-    ImageDraw.Draw(layer).text((-off, h // 2), text, font=fnt, fill=fill, anchor="lm")
+    emoji.draw(ImageDraw.Draw(layer), (-off, h // 2), text, fnt, fill, "lm")
     d._image.paste(layer, (int(x0), int(xy[1] - h // 2)), layer)  # type: ignore[attr-defined]
 
 
@@ -103,8 +105,8 @@ def roller(d: ImageDraw.ImageDraw, labels: Sequence[str], sel: int, x: int, maxw
             if dist == 0:
                 slide(d, (x, y), labels[i], fonts[0], maxw, color, since, "mm" if center else "lm")
             else:
-                d.text((x, y), fit(d, labels[i], fonts[dist], maxw), font=fonts[dist], fill=color,
-                       anchor="mm" if center else "lm")
+                emoji.draw(d, (x, y), fit(d, labels[i], fonts[dist], maxw), fonts[dist], color,
+                           "mm" if center else "lm")
             if right:
                 right(i, y, dist, dist == 0)
     if chev_x is not None:
@@ -163,10 +165,10 @@ class RollerPage(Page):
             elif it.kind in ("choice", "page", "info") and it.value() not in (None, ""):
                 text = str(it.value())
                 color = (FG if not dim else FAR) if it.kind == "choice" else (NEAR if not dim else FAR)
-                if selected and d.textlength(text, font=font(12)) > width:
+                if selected and emoji.width(d, text, font(12)) > width:
                     slide(d, (x - width, y), text, font(12), width, color, self.moved)
                 else:
-                    d.text((x, y), fit(d, text, font(12), width), font=font(12), fill=color, anchor="rm")
+                    emoji.draw(d, (x, y), fit(d, text, font(12), width), font(12), color, "rm")
             elif it.kind == "page":
                 d.text((x, y), "›", font=font(16), fill=NEAR if not dim else FAR, anchor="rm")
         return tail
@@ -252,8 +254,8 @@ class ListPage(Page):
             chosen = top + n == self.sel
             if chosen:
                 d.rounded_rectangle((4, y - 2, 314, y + 30), 4, fill=SELBLUE)
-            d.text((10, y + 1), fit(d, title, font(14), 210), font=font(14), fill=BLUE if chosen else FG)
-            d.text((10, y + 17), fit(d, sub, font(10), 250), font=font(10), fill=NEAR)
+            emoji.draw(d, (10, y + 1), fit(d, title, font(14), 210), font(14), BLUE if chosen else FG)
+            emoji.draw(d, (10, y + 17), fit(d, sub, font(10), 250), font(10), NEAR)
             if state:
                 d.text((308, y + 1), state, font=font(11), fill=GREEN if state in ("On", "Open") else NEAR,
                        anchor="ra")
@@ -320,15 +322,15 @@ class EntryPage(Page):
             d.text((8, 60 + n * 14), line, font=font(12), fill=NEAR)
         d.rounded_rectangle((8, 96, 312, 128), 5, fill=BAND, outline=BLUE)
         f = font(16)
-        shown = "".join(c if ord(c) < 0x10000 else "\u25a1" for c in self.text)
+        shown = boxed(self.text)
         before = shown[:self.cur]
         # keep the cursor in view
         start = 0
-        while d.textlength(before[start:], font=f) > 270:
+        while emoji.width(d, before[start:], f) > 270:
             start += 1
         x = 16
-        d.text((x, 112), shown[start:], font=f, fill=FG, anchor="lm")
-        cx = x + d.textlength(before[start:], font=f)
+        emoji.draw(d, (x, 112), shown[start:], f, FG, "lm")
+        cx = x + emoji.width(d, before[start:], f)
         d.line((cx, 101, cx, 123), fill=BLUE, width=2)
         if self.max_bytes:
             d.text((308, 138), f"{len(self.text.encode('utf-8'))}/{self.max_bytes} bytes", font=font(10),

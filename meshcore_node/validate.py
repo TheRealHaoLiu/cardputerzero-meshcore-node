@@ -105,7 +105,7 @@ def keep_days(value: object) -> int:
 
 def cap_policy(value: object) -> str:
     if value not in CAP_POLICIES:
-        raise Invalid("when the Cap is removed: stop or keep")
+        raise Invalid("when the Cap is removed: restore, stop or keep")
     return value  # type: ignore[return-value]
 
 

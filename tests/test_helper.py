@@ -60,7 +60,10 @@ def test_actions_are_the_whole_list(env):
 def test_unit_actions(env, cmd, unit, value, verb):
     actions, _, runner, _ = env
     actions.call(cmd, {"value": value})
-    assert runner.calls == [["systemctl", verb, unit]]
+    # Turning the node off by hand also ends the seat watcher (the Cap-is-back wait) first.
+    seat = [["systemctl", "stop", "--no-block", "cardputerzero-meshcore-capseat.service"]] \
+        if (cmd, value) == ("node_running", False) else []
+    assert runner.calls == seat + [["systemctl", verb, unit]]
 
 
 @pytest.mark.parametrize("cmd", ["node_running", "node_boot", "bluetooth", "stats_record"])
@@ -97,7 +100,7 @@ def test_status(env):
     st = actions.call("status", {})
     assert st == {"node_running": True, "node_boot": True, "node_restarts": 0, "proxy_running": False,
                   "bluetooth": True, "pairing_method": "justworks", "cap": "attached",
-                  "cap_power": True, "cap_policy": "stop", "record": True, "keep_days": 7,
+                  "cap_power": True, "cap_policy": "restore", "record": True, "keep_days": 7,
                   "sampler_running": True}
 
 

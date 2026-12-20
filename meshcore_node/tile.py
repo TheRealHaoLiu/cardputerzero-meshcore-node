@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageDraw
 
-from . import helptext, store
+from . import emoji, helptext, store
 from .client import Client, HelperError, HelperGone
 from .config import KEEP_DAYS, PAIR_SECONDS, ROLES, SOCKET_PATH, Paths
 from .screen import H, W, Keys, Screen, font
@@ -43,7 +43,9 @@ SIGNED = "0123456789.-"
 SNAP_DIR = os.environ.get("MCN_SNAP_DIR", ".")
 STORE = os.environ.get("MCN_STORE", str(Paths().store))
 PAIRING_NAMES = {"passkey": "Code", "justworks": "Button"}
-CAP_NAMES = {"stop": "Turn off and stay off", "keep": "Keep running"}
+CAP_NAMES = {"restore": "Turn off, on again when back", "stop": "Turn off and stay off",
+             "keep": "Keep running"}
+CAP_SHORT = {"restore": "Turn off, back on", "stop": "Turn off", "keep": "Keep running"}
 BANDWIDTHS = (7.8, 10.4, 15.6, 20.8, 31.25, 41.7, 62.5, 125.0, 250.0, 500.0)
 STATS_PAGES = ("Status", "Signal", "Traffic", "Packet types", "Airtime", "Mesh", "Clients", "System")
 PAGER_HINT = "\x00\u2190\u2192 pages   ENTER settings   ESC back"
@@ -53,7 +55,8 @@ def cap_colour(cap: str) -> Tuple[int, int, int]:
     """Green when attached, yellow when the Cap is gone, neutral otherwise (e.g. Not watched)."""
     if cap == "attached":
         return GREEN
-    return YELLOW if cap.startswith(("removed", "missing", "not found")) else NEAR
+    return YELLOW if cap.startswith(("removed", "missing", "not found", "Cap removed", "Cap is on",
+                                     "Another Cap")) else NEAR
 
 
 def cap_chip_on(cap: str) -> bool:
@@ -225,7 +228,10 @@ class Pager(Page):
         for row in pairs:
             for x, y, label, value, color in row:
                 d.text((x, y), label, font=font(10), fill=NEAR)
-                d.text((x, y + 14), fit(d, value, font(13), 150), font=font(13), fill=color)
+                if label == "LoRa Cap":      # the waiting texts are long: slide them
+                    slide(d, (x, y + 22), value, font(13), 150, color, self.since)
+                else:
+                    d.text((x, y + 14), fit(d, value, font(13), 150), font=font(13), fill=color)
         for y, label, value in ((116, "Radio", radio), (138, "Network", net)):
             d.text((8, y), label, font=font(10), fill=NEAR, anchor="lm")
             slide(d, (62, y), value, font(13), 250, FG, self.since)
@@ -339,7 +345,7 @@ class Pager(Page):
         marked = False
         for n, h in enumerate(app.live.get("heard", [])[:5]):
             y = 74 + n * 16
-            d.text((8, y), fit(d, clean(str(h["name"])) or "?", font(12), 150), font=font(12), fill=FG)
+            emoji.draw(d, (8, y), fit(d, clean(str(h["name"])) or "?", font(12), 150), font(12), FG)
             snr = h["snr"]
             last_hop = h["hops"] not in (0, None)
             marked |= last_hop
@@ -387,7 +393,7 @@ class Pager(Page):
     def p_system(self, app: "App", d: ImageDraw.ImageDraw) -> str:
         live, st, info = app.live, app.st, app.info
         cap = str(st.get("cap", "?"))
-        stat(d, 8, 24, "LoRa Cap", cap.capitalize(), cap_colour(cap), 15)
+        stat(d, 8, 24, "LoRa Cap", cap[:1].upper() + cap[1:], cap_colour(cap), 15)
         pw = st.get("cap_power")
         stat(d, 112, 24, "Cap power", "5 V on" if pw else ("5 V off" if pw is False else "-"),
              GREEN if pw else NEAR, 15)
@@ -943,13 +949,14 @@ class App:
             self.ask("Restart the node?", lambda: self.apply("node_restart", "Restarting the node..."))
 
         def cap() -> None:
-            self.push(ValuePage("When the Cap is removed", list(CAP_NAMES.items()), self.st.get("cap_policy", "stop"),
+            self.push(ValuePage("When the Cap is removed", list(CAP_NAMES.items()), self.st.get("cap_policy", "restore"),
                                 lambda v: self.apply("cap_policy", value=v), ""))
         return [
             self.switch("Node running", "node_running", "node_running"),
             self.switch("Start at boot", "node_boot", "node_boot"),
-            Item("When the Cap is removed", "choice", lambda: "Turn off" if self.st.get("cap_policy", "stop") == "stop"
-                 else "Keep running", cap, helptext.ROW["When the Cap is removed"]),
+            Item("When the Cap is removed", "choice",
+                 lambda: CAP_SHORT.get(self.st.get("cap_policy", "restore"), "Turn off"), cap,
+                 helptext.ROW["When the Cap is removed"]),
             Item("Restart", "action", run=restart, help=helptext.ROW["Restart"]),
         ]
 

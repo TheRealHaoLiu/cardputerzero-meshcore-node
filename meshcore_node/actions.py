@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import appsettings, collect, companion, confile, nft, proxycfg, validate
 from .atomic import write_atomic
-from .config import (ADAPTER, NODE_UNIT, NO_CAP_EXIT, PAIR_SECONDS, PAIRING_METHODS, PROXY_UNIT,
+from .config import (ADAPTER, CAPSEAT_UNIT, NODE_UNIT, NO_CAP_EXIT, PAIR_SECONDS, PAIRING_METHODS, PROXY_UNIT,
                      SAMPLER_UNIT, Paths)
 from .system import Runner
 
@@ -89,6 +89,12 @@ class Actions:
             cap_text = "attached"
         elif cap.get("cap") == "unwatched" and running:
             cap_text = "Not watched"
+        elif not running and cap.get("cap") == "waiting" and cap.get("step") == "on":
+            cap_text = "Cap removed. Turns on when it is back."
+        elif not running and cap.get("cap") == "waiting":
+            cap_text = "Cap is on. Take it off and seat it again."
+        elif not running and cap.get("cap") == "other":
+            cap_text = "Another Cap is on. The node stays off."
         elif cap.get("cap") == "missing" and cap.get("action") == "stopped the node":
             cap_text = "removed: node stopped"
         elif not running and nu["result"] == "exit-code" and nu["exit_status"] == NO_CAP_EXIT:
@@ -121,7 +127,11 @@ class Actions:
     # -- node ------------------------------------------------------------------
 
     def node_running(self, value: object) -> Dict[str, Any]:
-        self._unit("start" if validate.boolean(value) else "stop", NODE_UNIT)
+        on = validate.boolean(value)
+        if not on:
+            # Turned off by hand: the seat watcher (waiting for the Cap to come back) ends.
+            self.run(["systemctl", "stop", "--no-block", CAPSEAT_UNIT])
+        self._unit("start" if on else "stop", NODE_UNIT)
         return {}
 
     def node_boot(self, value: object) -> Dict[str, Any]:

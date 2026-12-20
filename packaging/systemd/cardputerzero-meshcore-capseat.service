@@ -1,0 +1,20 @@
+[Unit]
+Description=MeshCore node: wait for the Cap LoRa-1262 to come back, then start the node
+# Not enabled and not wanted by anything: the Cap watcher starts it, once, when it has stopped the
+# node because the Cap came off and the setting is "Turn off, on again when back". It ends when the
+# node runs again, when the setting changes, or when the node is turned off by hand.
+After=meshcore-node.service
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/usr/lib/cardputerzero-meshcore-node PYTHONDONTWRITEBYTECODE=1 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/bin/python3 -s -m meshcore_node.cap seat
+# Root: it reads the radio's BUSY and DIO1 lines (GPIO, with gpioget) and starts the node. No I2C,
+# no other pin. It writes only its state file.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RuntimeDirectory=cardputerzero-meshcore-node
+RuntimeDirectoryPreserve=yes

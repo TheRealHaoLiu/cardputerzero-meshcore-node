@@ -29,7 +29,7 @@ from meshcore_node import __version__  # noqa: E402
 PKG = "cardputerzero-meshcore-node"
 LIB = f"usr/lib/{PKG}"
 DEPENDS = ("python3 (>= 3.13), python3 (<< 3.14), python3-pil, python3-numpy, python3-yaml, bluez, "
-           "nftables, iproute2, libsystemd0, libc6 (>= 2.38), libstdc++6, libgcc-s1")
+           "gpiod, fonts-noto-color-emoji, nftables, iproute2, libsystemd0, libc6 (>= 2.38), libstdc++6, libgcc-s1")
 EXECUTABLE = (f"{LIB}/meshcore-node", f"{LIB}/meshcore-proxy", f"{LIB}/cap-lora-1262",
               f"{LIB}/meshcore-node-start", f"usr/bin/{PKG}")
 

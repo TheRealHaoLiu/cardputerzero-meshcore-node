@@ -344,9 +344,14 @@ def test_tile_cap_colour_and_chip():
     pytest.importorskip("numpy")
     from meshcore_node import tile
     assert tile.cap_colour("attached") == tile.GREEN
-    for t in ("removed: node stopped", "missing", "not found at start"):
+    for t in ("removed: node stopped", "missing", "not found at start",
+              "Cap removed. Turns on when it is back.", "Another Cap is on. The node stays off.",
+              "Cap is on. Take it off and seat it again."):
         assert tile.cap_colour(t) == tile.YELLOW
     for t in ("Not watched", "not checked", "not checked (5 V off)", "?"):
         assert tile.cap_colour(t) == tile.NEAR
     assert tile.cap_chip_on("attached") and tile.cap_chip_on("Not watched")
     assert not tile.cap_chip_on("not checked (5 V off)") and not tile.cap_chip_on("removed: node stopped")
+    assert not tile.cap_chip_on("Cap removed. Turns on when it is back.")
+    assert list(tile.CAP_NAMES) == ["restore", "stop", "keep"]
+    assert tile.CAP_NAMES["restore"] == "Turn off, on again when back"

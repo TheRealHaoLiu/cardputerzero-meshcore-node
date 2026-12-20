@@ -33,8 +33,10 @@ ADAPTER = "hci0"
 
 KEEP_DAYS = (1, 7, 30, 90)
 DEFAULT_KEEP_DAYS = 7
-CAP_POLICIES = ("stop", "keep")  # when the Cap is removed: turn off and stay off / keep running
-DEFAULT_CAP_POLICY = "stop"
+CAPSEAT_UNIT = "cardputerzero-meshcore-capseat.service"
+# When the Cap is removed: turn off and come back when it does / turn off and stay off / keep running.
+CAP_POLICIES = ("restore", "stop", "keep")
+DEFAULT_CAP_POLICY = "restore"
 NO_CAP_EXIT = 3  # the node's exit status when its start found no Cap (no restart)
 
 

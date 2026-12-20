@@ -10,7 +10,8 @@ A MeshCore node for the M5Stack CardputerZero with the Cap LoRa-1262, as one `.d
   numbers once a minute, written to the SD card every 10 minutes, kept 7 days by default;
 - **a Cap watcher** (`cardputerzero-meshcore-capwatch.service`): while the node runs it reads the
   Cap's I/O expander every 2 seconds and, by default, stops the node (and its 5 V) when the Cap
-  is pulled off;
+  is pulled off; by default a **seat watcher** (`cardputerzero-meshcore-capseat.service`, started
+  only then) turns the node on again when a Cap LoRa-1262 is seated;
 - **a launcher tile, "MeshCore Node"**, in the look of the launcher's own Settings (blue instead of
   orange). It opens on **Status** (name, key, firmware, running or stopped, Cap, radio, Bluetooth,
   network); left and right page through **Signal, Traffic, Packet types, Airtime, Mesh, Clients
@@ -19,7 +20,14 @@ A MeshCore node for the M5Stack CardputerZero with the Cap LoRa-1262, as one `.d
   them and from where, the metrics port), Statistics, Service, and Help. Every row has a one-line
   explanation and every section a longer page in plain words.
 
-Status: version 0.2.3, built for the CardputerZero's own app store. Screens: `docs/screens/`.
+Status: version 0.3.0, built for the CardputerZero's own app store. Screens: `docs/screens/`.
+
+0.3.0-1: **the node comes back with the Cap, and emoji show in the tile.** "When the Cap is
+removed" has a third value, *Turn off, on again when back*, and it is the default on a fresh install
+(an existing settings file keeps what it has). Names with emoji (node, contacts, channels, the name
+editor) are drawn in colour from Noto Color Emoji (`fonts-noto-color-emoji`, a new dependency, as
+is `gpiod`); without the font they show as an empty box, as before. Node and proxy binaries are
+the ones of 0.2.3-1.
 
 0.2.3-1: the node can transmit. The start time was read after the clock in `millis()`/`micros()`,
 so the first call underflowed and the first transmit time lay about 584,000 years ahead; the start
@@ -70,7 +78,7 @@ does not retry (exit status 3, `RestartPreventExitStatus`); a node that crashes 
 restarted as before. While the node runs, the watcher reads only the expander, once every 2 seconds
 in the middle of a second (at 2k + 0.5 s on the wall clock), and after a miss reads once more
 0.3 s later, which cannot fall in the same window. Three failed looks in a row (about 6 seconds)
-either stop the node (*Turn off and stay off*, the default) or, with *Keep running*, nothing:
+either stop the node (*Turn off, on again when back*, the default, or *Turn off and stay off*) or, with *Keep running*, nothing:
 that setting makes the watcher read nothing at all and the tile says *Not watched*. The watcher
 never reads the clock chip. The journal gets one line an hour with the looks made, the misses the
 recheck recovered and the failed looks.
@@ -78,6 +86,30 @@ Nothing reads the 5 V switch, because that read fails often on this hardware:
 `cap-lora-1262` records each write to it in `/run/cardputerzero-meshcore-node/ext5v.json` and the
 tile and the recorder read that file. `cap-lora-1262 check` reads the expander's ID and changes
 nothing.
+
+**The seat watcher.** With *Turn off, on again when back* the Cap watcher, when it stops the node,
+first starts `cardputerzero-meshcore-capseat.service` (not enabled, wanted by nothing else). With
+the node and the 5 V off the expander is silent, so the seat watcher reads the radio's BUSY and
+DIO1 lines (numbers and chip from `/etc/meshcore/meshcore.conf`: `lora_busy`, `lora_dio_1`,
+`gpio_chip`; today 22, 23, `/dev/gpiochip0`) with `gpioget` and a weak pull-up, once a second:
+a seated Cap pulls both low, an empty header leaves both high (measured 2026-12-20; a Cap
+LoRa-1262 and a CC1101 Cap read the same). No I2C, no other pin (a request on GPIO 9 would take it
+out of SPI, and the code refuses the SPI pins). It must see the header **empty twice in a row, then
+a Cap seated three times in a row**; only then does it release the lines with the bias off and run
+`systemctl start meshcore-node`, whose start step turns the 5 V on and checks the ID. If that
+refuses (another Cap: the 5 V is off again at once) it goes back to waiting for an empty header, so
+a Cap that stays seated is tried once. It ends when the node runs, when the setting changes away
+from *on again when back*, or when the node is turned off by hand (tile or `systemctl`). It is not
+started at boot. The journal gets one line for each change of state and nothing periodic; the tile
+shows "Cap removed. Turns on when it is back.", "Cap is on. Take it off and seat it again." or
+"Another Cap is on. The node stays off." from `cap.json`.
+
+**Emoji.** Free text (node name, contact and channel names, the name editor) goes through
+`meshcore_node/emoji.py`: it splits the string into plain runs and emoji clusters (variation
+selectors, skin tones, joined sequences, flag pairs and keycaps stay together), draws each cluster
+from Noto Color Emoji (one 109 px bitmap size, scaled to 1.2 times the text size and cached) and
+measures with the same code, so nothing overlaps or clips. No font, or no glyph: the empty box.
+Typing emoji is still impossible on the keyboard; the ones already in a name are kept.
 
 **Statistics.** One row a minute in SQLite (`/var/lib/cardputerzero-meshcore-node/app.db`,
 meshcore-stats:meshcore-settings, 0640 in a 2750 directory), held in memory and written in one
@@ -100,7 +132,7 @@ existing ports keep working.
 |---|---|
 | `/usr/lib/cardputerzero-meshcore-node/` | `meshcore-node`, `meshcore-node-start` (refuses to start without the Cap), `meshcore-proxy`, `cap-lora-1262` (Cap power and check), the Python package `meshcore_node/`, `VENDORED` (commits and sha256 of the two binaries) |
 | `/usr/bin/cardputerzero-meshcore-node` | the tile's launcher script |
-| `/usr/lib/systemd/system/` | `meshcore-node.service`, `meshcore-proxy.service` (requires the firewall unit), `cardputerzero-meshcore-helper.{socket,service}`, `cardputerzero-meshcore-nft.service` (the firewall table), `cardputerzero-meshcore-sampler.service`, `cardputerzero-meshcore-capwatch.service` (runs with the node) |
+| `/usr/lib/systemd/system/` | `meshcore-node.service`, `meshcore-proxy.service` (requires the firewall unit), `cardputerzero-meshcore-helper.{socket,service}`, `cardputerzero-meshcore-nft.service` (the firewall table), `cardputerzero-meshcore-sampler.service`, `cardputerzero-meshcore-capwatch.service` (runs with the node), `cardputerzero-meshcore-capseat.service` (started by the watcher; not enabled) |
 | `/usr/share/APPLaunch/` | the `.desktop` file and icon |
 | `/etc/meshcore/meshcore.conf`, `/etc/meshcore-proxy/config.yaml` | created by postinst **only if missing**; never dpkg conffiles, never overwritten |
 | `/etc/cardputerzero-meshcore-node/settings.json` | the app's own settings (reach, allowed-from, Cap policy, statistics); written by the helper |
@@ -127,7 +159,7 @@ compiled on the device.
 
 ```sh
 python3 -m pytest tests                  # helper actions, network model, migration, node settings
-                                         # (fake companion endpoint), Cap watcher (fake I2C), store
+                                         # (fake companion endpoint), Cap watcher (fake I2C), seat watcher (fake pins), emoji, store
 python3 sandbox/walk.py                  # tile + helper + pretend node; PNGs in docs/screens/
 tests/nft-container-check.sh             # generated ruleset through nft -c -f (and a broken one)
 tests/run-container-upgrade.sh dist IMG  # 0.1.0 -> 0.2.0 upgrade, fresh install, Cap, store (systemd container)
