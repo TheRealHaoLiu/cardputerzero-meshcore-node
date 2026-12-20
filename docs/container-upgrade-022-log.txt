@@ -1,4 +1,4 @@
-# tests/run-container-upgrade-022.sh dist IMG: 0.2.1-1 (sha256 2a8a83f4...5457) -> 0.2.2-1, then a fresh 0.2.2-1 install, 2026-12-19
+# tests/run-container-upgrade-022.sh <abs dist> IMG: 0.2.1-1 (sha256 2a8a83f4...5457) -> 0.2.2-1, then a fresh 0.2.2-1 install, 2026-12-19; deb built at ddb20cb
 == 0.2.1-1 installed as the device has it
 PASS: 0.2.1-1 installs (exit 0)
 PASS: 0.2.1-1 installed

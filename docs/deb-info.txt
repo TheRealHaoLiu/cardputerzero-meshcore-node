@@ -1,5 +1,5 @@
  new Debian package, version 2.0.
- size 6297096 bytes: control archive=4542 bytes.
+ size 6297262 bytes: control archive=4542 bytes.
     1124 bytes,    20 lines      control
     4268 bytes,    46 lines      md5sums
     4971 bytes,   105 lines   *  postinst             #!/bin/sh
