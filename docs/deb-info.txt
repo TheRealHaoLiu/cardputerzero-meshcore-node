@@ -1,15 +1,15 @@
  new Debian package, version 2.0.
- size 6297262 bytes: control archive=4542 bytes.
+ size 6297394 bytes: control archive=4544 bytes.
     1124 bytes,    20 lines      control
     4268 bytes,    46 lines      md5sums
     4971 bytes,   105 lines   *  postinst             #!/bin/sh
     1078 bytes,    20 lines   *  postrm               #!/bin/sh
     1448 bytes,    26 lines   *  prerm                #!/bin/sh
  Package: cardputerzero-meshcore-node
- Version: 0.2.2-1
+ Version: 0.2.3-1
  Architecture: arm64
  Maintainer: Hao Liu <noreply@github.com>
- Installed-Size: 11314
+ Installed-Size: 11315
  Depends: python3 (>= 3.13), python3 (<< 3.14), python3-pil, python3-numpy, python3-yaml, bluez, nftables, iproute2, libsystemd0, libc6 (>= 2.38), libstdc++6, libgcc-s1
  Conflicts: meshcore-companion
  Replaces: meshcore-companion
@@ -23,5 +23,5 @@
   ports apps use (this device only, or chosen network interfaces). Settings are in
   /etc/meshcore, /etc/meshcore-proxy and /etc/cardputerzero-meshcore-node and are never
   replaced by an upgrade.
-  Node 90db8cabcd0b, meshcore-proxy 90a39c11615f.
+  Node 093b7b90f4cc, meshcore-proxy 90a39c11615f.
   Not affiliated with or endorsed by the MeshCore project or M5Stack.

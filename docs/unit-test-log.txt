@@ -236,3 +236,11 @@ tests/test_store.py::test_no_position_in_a_sample PASSED                 [100%]
 =========================== short test summary info ============================
 SKIPPED [1] tests/test_cap.py:343: could not import 'PIL': No module named 'PIL'
 222 passed, 1 skipped in 3.27s
+
+# python3 -m pytest -rx tests (0.2.3-1; only the node binary changed from 0.2.2-1), macOS host, 2026-12-19/20
+tests/test_store.py::test_off_switch_action_stops_and_disables PASSED    [ 98%]
+tests/test_store.py::test_reader_reads_while_writer_writes PASSED        [ 99%]
+tests/test_store.py::test_rate_handles_counter_reset PASSED              [ 99%]
+tests/test_store.py::test_no_position_in_a_sample PASSED                 [100%]
+
+======================== 222 passed, 1 skipped in 3.44s ========================

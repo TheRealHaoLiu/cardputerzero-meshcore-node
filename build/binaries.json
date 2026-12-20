@@ -1,10 +1,10 @@
 {
   "node": {
     "source": "https://github.com/TheRealHaoLiu/MeshCore branch v1.19.0-linux-review-fixes (review fixes for pull request meshcore-dev/MeshCore#4093)",
-    "commit": "90db8cabcd0b2c8aad21fde5f166f264d514bc2b",
+    "commit": "093b7b90f4cc6286a09834ed1b822f07a090b81b",
     "env": "linux_companion_radio_ble_",
     "built": "Debian 13 arm64 container, build-essential, libsystemd-dev, PlatformIO; strip --strip-unneeded",
-    "sha256": "28078624a40b0fc249f517d0c5862bd7ac45078767360a5f04c6137f453d26e4"
+    "sha256": "082d93fc07420298e0038cbecf5808ea9e64efe9686ec13b802158d433b3645e"
   },
   "proxy": {
     "source": "https://github.com/mhutchinson/meshcore-proxy tag v0.1.0",

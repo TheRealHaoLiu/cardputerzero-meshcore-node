@@ -19,7 +19,11 @@ A MeshCore node for the M5Stack CardputerZero with the Cap LoRa-1262, as one `.d
   them and from where, the metrics port), Statistics, Service, and Help. Every row has a one-line
   explanation and every section a longer page in plain words.
 
-Status: version 0.2.2, built for the CardputerZero's own app store. Screens: `docs/screens/`.
+Status: version 0.2.3, built for the CardputerZero's own app store. Screens: `docs/screens/`.
+
+0.2.3-1: the node can transmit. The start time was read after the clock in `millis()`/`micros()`,
+so the first call underflowed and the first transmit time lay about 584,000 years ahead; the start
+time is now read before the clock (node commit `093b7b90`). Nothing else changed from 0.2.2-1.
 
 ## How it works
 
