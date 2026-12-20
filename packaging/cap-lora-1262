@@ -6,6 +6,12 @@ on:    EXT 5V on, the EXT pins as GPIO, then pin 0 of the Cap's expander (PI4IOE
 off:   EXT 5V off.
 check: read the expander's ID and change nothing. Exit 0 when the Cap answers, 1 when not.
        The Cap answers only while the 5V is on, so with the node off this says "not found".
+
+The expander refuses every transfer for about 85 ms at the start of each wall-clock second (the
+dead tenth), so one read fails about 1 time in 10 with the Cap seated. `on`, `start` and `check`
+therefore try the ID read up to 3 times, 0.3 s apart (the first answer wins), and the three
+register writes after it as one group, retried the same way. With no Cap the 5V is on for about
+0.8 s instead of 0.1 s before it goes off again; still once, with no restart.
 start: `on` for meshcore-node.service (ExecStartPre, as root). When no Cap answers, or the
        5V cannot be switched, it turns the 5V off, leaves `no-cap` in the unit's runtime
        directory and exits 0: the node's start script then exits 3, the unit fails once and
@@ -14,13 +20,15 @@ start: `on` for meshcore-node.service (ExecStartPre, as root). When no Cap answe
 
 Every write to the 5V switch is recorded in /run/cardputerzero-meshcore-node/ext5v.json
 ({"on": true|false, "at": <unix time>}); the tile and the recorder read that file. Nothing reads
-the switch itself: that read goes to the internal expander, fails often, and is the suspect for
-the clock chip's retry loop.
+the switch itself; its state is in that file.
 """
 import fcntl, json, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from meshcore_node.cap import present  # noqa: E402
+from meshcore_node import cap  # noqa: E402
+
+TRIES = 3
+RETRY_S = 0.3
 
 LEDS = "/sys/class/leds/%s/brightness"
 RUN_DIR = "/run/cardputerzero-meshcore-node"
@@ -47,17 +55,31 @@ def switch_5v(on):
     led("ext_5v_out", 1 if on else 0)
     record_5v(on)
 
-def expander_pin0_high():
-    fd = os.open("/dev/i2c-1", os.O_RDWR)
-    try:
-        fcntl.ioctl(fd, 0x0703, 0x43)            # I2C_SLAVE
-        os.write(fd, bytes([0x01]))              # ID register
-        if os.read(fd, 1)[0] >> 5 != 0b101:
-            raise OSError("not a PI4IOE5V6408")
-        for register, value in ((0x05, 0x01), (0x03, 0x01), (0x07, 0xFE)):   # output, direction, high-Z
-            os.write(fd, bytes([register, value]))
-    finally:
-        os.close(fd)
+def retried(attempt, sleep=None):
+    """Run attempt() up to TRIES times, RETRY_S apart; the first success wins, the last OSError is raised."""
+    for n in range(TRIES):
+        try:
+            return attempt()
+        except OSError:
+            if n == TRIES - 1:
+                raise
+            (sleep or time.sleep)(RETRY_S)
+
+def read_id_checked():
+    if cap.read_id() >> 5 != 0b101:
+        raise OSError("not a PI4IOE5V6408")
+
+def expander_pin0_high(sleep=None):
+    def write_all():
+        fd = os.open("/dev/i2c-1", os.O_RDWR)
+        try:
+            fcntl.ioctl(fd, 0x0703, 0x43)        # I2C_SLAVE
+            for register, value in ((0x05, 0x01), (0x03, 0x01), (0x07, 0xFE)):   # output, direction, high-Z
+                os.write(fd, bytes([register, value]))
+        finally:
+            os.close(fd)
+    retried(read_id_checked, sleep)
+    retried(write_all, sleep)
 
 def power_on():
     switch_5v(True)
@@ -87,6 +109,13 @@ def start():
             f.write("%s\n" % exc)
         print("No Cap LoRa-1262 on the header (%s): the 5V is off; the node will not start" % exc)
 
+def check_present(sleep=None):
+    try:
+        retried(read_id_checked, sleep)
+        return True
+    except OSError:
+        return False
+
 def main(argv):
     if argv == ["off"]:
         switch_5v(False)
@@ -96,7 +125,7 @@ def main(argv):
         except OSError as exc:
             sys.exit("No Cap LoRa-1262 on the header: %s" % exc)
     elif argv == ["check"]:
-        ok = present()
+        ok = check_present()
         print("attached" if ok else "not found")
         sys.exit(0 if ok else 1)
     elif argv == ["start"]:
