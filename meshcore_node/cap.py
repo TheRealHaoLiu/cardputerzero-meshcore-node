@@ -110,6 +110,9 @@ class Watcher:
             left = target - self.now()
             if left <= 0:
                 return
+            if left > GRID_S:                 # the clock was stepped back: aim again
+                target = next_look(self.now())
+                continue
             self.sleep(min(SLICE_S, left))
 
     def _report(self) -> None:

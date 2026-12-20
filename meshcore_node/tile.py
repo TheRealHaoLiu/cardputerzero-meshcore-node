@@ -49,6 +49,18 @@ STATS_PAGES = ("Status", "Signal", "Traffic", "Packet types", "Airtime", "Mesh",
 PAGER_HINT = "\x00\u2190\u2192 pages   ENTER settings   ESC back"
 
 
+def cap_colour(cap: str) -> Tuple[int, int, int]:
+    """Green when attached, yellow when the Cap is gone, neutral otherwise (e.g. Not watched)."""
+    if cap == "attached":
+        return GREEN
+    return YELLOW if cap.startswith(("removed", "missing", "not found")) else NEAR
+
+
+def cap_chip_on(cap: str) -> bool:
+    """The header's Cap chip: lit with the Cap seen, or unwatched (Keep running: nothing says it is gone)."""
+    return cap in ("attached", "Not watched")
+
+
 def ago(s: int) -> str:
     if s < 60:
         return f"{s} s"
@@ -194,7 +206,7 @@ class Pager(Page):
         key = str(info.get("public_key", ""))
         fw = info.get("firmware")
         cap = str(st.get("cap", "?"))
-        capc = GREEN if cap == "attached" else (YELLOW if cap.startswith(("removed", "missing", "not found")) else NEAR)
+        capc = cap_colour(cap)
         bt = "off"
         if st.get("bluetooth"):
             phones = live.get("bluetooth") or info.get("connected") or []
@@ -375,7 +387,7 @@ class Pager(Page):
     def p_system(self, app: "App", d: ImageDraw.ImageDraw) -> str:
         live, st, info = app.live, app.st, app.info
         cap = str(st.get("cap", "?"))
-        stat(d, 8, 24, "LoRa Cap", cap.capitalize(), GREEN if cap == "attached" else YELLOW, 15)
+        stat(d, 8, 24, "LoRa Cap", cap.capitalize(), cap_colour(cap), 15)
         pw = st.get("cap_power")
         stat(d, 112, 24, "Cap power", "5 V on" if pw else ("5 V off" if pw is False else "-"),
              GREEN if pw else NEAR, 15)
@@ -1000,7 +1012,7 @@ class App:
 
     def chips(self, d: ImageDraw.ImageDraw) -> None:
         x = W - 8
-        for label, on in (("BT", self.st.get("bluetooth")), ("Cap", self.st.get("cap") == "attached"),
+        for label, on in (("BT", self.st.get("bluetooth")), ("Cap", cap_chip_on(str(self.st.get("cap", "?")))),
                           ("Node", self.st.get("node_running"))):
             x -= int(d.textlength(label, font=font(11)))
             d.text((x, 11), label, font=font(11), fill=FG if on else HINT, anchor="lm")

@@ -95,6 +95,23 @@ def test_wait_for_next_look_sleeps_in_pieces_to_the_slot(paths):
     assert w.t == pytest.approx(1002.5, abs=1e-6) and max(w.sleeps) <= 0.2 + 1e-9
 
 
+def test_a_clock_stepped_back_during_the_wait_does_not_stall_the_watcher(paths):
+    w = World(paths)
+    w.t = 5000.1
+    steps = {"n": 0}
+    real_sleep = w.sleep
+
+    def sleeper(s):
+        real_sleep(s)
+        steps["n"] += 1
+        if steps["n"] == 1:
+            w.t -= 3600.0            # NTP steps the clock back an hour
+    w.w.sleep = sleeper
+    w.w.wait_for_next_look()
+    assert w.t % 2 == pytest.approx(0.5, abs=1e-6)       # on the 2k + 0.5 grid
+    assert 1400.0 < w.t < 1403.0                          # within 2 s of the new time (5000.1 - 3600 + ...)
+
+
 def test_a_stopped_process_leaves_the_wait_at_once(paths):
     w = World(paths)
     w.w.alive = lambda: False
@@ -320,3 +337,16 @@ def test_cap_script_start_without_cap_leaves_marker_and_exits_0(tmp_path):
     assert p.returncode == 3 and "No Cap LoRa-1262" in p.stderr
     c = subprocess.run([sys.executable, str(tmp_script), "check"], env=env, capture_output=True, text=True)
     assert c.returncode == 1 and c.stdout.strip() == "not found"
+
+
+def test_tile_cap_colour_and_chip():
+    pytest.importorskip("PIL")
+    pytest.importorskip("numpy")
+    from meshcore_node import tile
+    assert tile.cap_colour("attached") == tile.GREEN
+    for t in ("removed: node stopped", "missing", "not found at start"):
+        assert tile.cap_colour(t) == tile.YELLOW
+    for t in ("Not watched", "not checked", "not checked (5 V off)", "?"):
+        assert tile.cap_colour(t) == tile.NEAR
+    assert tile.cap_chip_on("attached") and tile.cap_chip_on("Not watched")
+    assert not tile.cap_chip_on("not checked (5 V off)") and not tile.cap_chip_on("removed: node stopped")
