@@ -283,7 +283,7 @@ def test_start_survives_one_failed_id_read(monkeypatch, tmp_path):
     script.start()
     assert fake.id_calls == 2 and not (tmp_path / "no-cap").exists()
     assert ("ext_5v_out", 0) not in state and ("ext_5v_out", 1) in state
-    assert sleeps == [0.1, 0.3]                        # the 0.1 s settle, then one 0.3 s gap
+    assert sleeps == [0.3, 0.1, 0.3]                   # 5V read-back gap, the 0.1 s settle, one 0.3 s gap
 
 
 def test_start_survives_one_failed_write_group(monkeypatch, tmp_path):
@@ -303,7 +303,7 @@ def test_start_with_no_cap_tries_3_times_then_turns_the_5v_off_once(monkeypatch,
     monkeypatch.setenv("RUNTIME_DIRECTORY", str(tmp_path))
     script.start()
     assert fake.id_calls == 3
-    assert sleeps == [0.1, 0.3, 0.3]                   # gaps are 0.3 s
+    assert sleeps == [0.3, 0.1, 0.3, 0.3, 0.3, 0.3]    # on (read-back gap), settle, 2 ID gaps, two offs
     switch = [v for n, v in state if n == "ext_5v_out"]
     assert switch == [1, 0, 0]       # on once, then off (start() switches off once more as its safety net)
     assert (tmp_path / "no-cap").exists()

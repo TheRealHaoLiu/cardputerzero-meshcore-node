@@ -11,7 +11,7 @@ The expander refuses every transfer for about 85 ms at the start of each wall-cl
 dead tenth), so one read fails about 1 time in 10 with the Cap seated. `on`, `start` and `check`
 therefore try the ID read up to 3 times, 0.3 s apart (the first answer wins), and the three
 register writes after it as one group, retried the same way. With no Cap the 5V is on for about
-0.8 s instead of 0.1 s before it goes off again; still once, with no restart.
+1.1 s (with the 5V read back) before it goes off again; still once, with no restart.
 start: `on` for meshcore-node.service (ExecStartPre, as root). When no Cap answers, or the
        5V cannot be switched, it turns the 5V off, leaves `no-cap` in the unit's runtime
        directory and exits 0: the node's start script then exits 3, the unit fails once and
@@ -20,9 +20,13 @@ start: `on` for meshcore-node.service (ExecStartPre, as root). When no Cap answe
 
 The 5V switch is a pin of the board's own IO expander (m5ioe1 at 0x4f on I2C-1), and that chip
 can refuse a write too: on 2026-12-20 an `off` was refused (kernel "Failed to write output: -121")
-and the switch kept reading on, with the node stopped. So every switch is written, read back, and
-written again until it reads what was asked: up to 10 times, 0.3 s apart (about 3 s). If it never
-does, the script raises (`off` exits 1, so the unit's stop step fails where it can be seen).
+and the switch kept reading on, with the node stopped. The cause is the dead tenth: the whole bus,
+0x4f included, refuses transfers for about 85 ms at the start of each second. Reading the switch
+file reads the chip too, and a refused read still returns a number (the last one, measured
+2026-12-20 10:11), so one read back cannot be trusted alone. So every switch is written, then read
+back twice 0.3 s apart (both must agree; the dead tenth cannot catch both), and written again until
+it reads what was asked: up to 10 rounds (about 6 s). If it never does, the script raises (`off`
+exits 1, so the unit's stop step fails where it can be seen).
 
 Every switch is recorded in /run/cardputerzero-meshcore-node/ext5v.json ({"on": true|false,
 "at": <unix time>}) with the state the switch read back; the tile and the recorder read that file.
@@ -35,7 +39,7 @@ from meshcore_node import cap  # noqa: E402
 
 TRIES = 3
 RETRY_S = 0.3
-SWITCH_TRIES = 10          # the 5V switch: write, read back, again; about 3 s in all
+SWITCH_TRIES = 10          # the 5V switch: write, read back twice 0.3 s apart, again; about 6 s at most
 
 LEDS = "/sys/class/leds/%s/brightness"
 RUN_DIR = "/run/cardputerzero-meshcore-node"
@@ -69,7 +73,9 @@ def switch_5v(on, sleep=None):
     for n in range(SWITCH_TRIES):
         try:
             led("ext_5v_out", 1 if on else 0)
-            if (read_led("ext_5v_out") > 0) == bool(on):
+            first = (read_led("ext_5v_out") > 0) == bool(on)
+            (sleep or time.sleep)(RETRY_S)
+            if first and (read_led("ext_5v_out") > 0) == bool(on):
                 record_5v(on)
                 return
             last = OSError("the 5V switch still reads %s" % ("off" if on else "on"))

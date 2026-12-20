@@ -169,7 +169,7 @@ def test_off_is_written_again_until_the_switch_reads_off(script, monkeypatch):
     sleeps = []
     monkeypatch.setattr(script, "led", sw.led)
     script.switch_5v(False, sleeps.append)
-    assert sw.writes == 3 and sleeps == [0.3, 0.3]
+    assert sw.writes == 3 and sleeps == [0.3] * 5      # read-back gap each round, retry gap between
     assert switch_value(script) == "0" and json.loads(script.state.read_text())["on"] is False
 
 
@@ -189,4 +189,16 @@ def test_on_is_read_back_too(script, monkeypatch):
     monkeypatch.setattr(script, "led", sw.led)
     script.switch_5v(True)
     assert sw.writes == 2 and switch_value(script) == "255"
+
+
+def test_one_stale_read_back_is_not_trusted(script, monkeypatch):
+    """A refused read returns the last number: the first read back says off, the second (the truth)
+    says on, so the write is tried again."""
+    sw = StuckSwitch(script, misses=1)
+    reads = iter(["0", "255"])
+    real = script.read_led
+    monkeypatch.setattr(script, "led", sw.led)
+    monkeypatch.setattr(script, "read_led", lambda n: int(next(reads)) if sw.writes == 1 else real(n))
+    script.switch_5v(False)
+    assert sw.writes == 2 and switch_value(script) == "0"
 
