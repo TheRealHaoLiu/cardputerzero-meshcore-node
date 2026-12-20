@@ -1,0 +1,45 @@
+# tests/run-container-upgrade-022.sh dist IMG: 0.2.1-1 (sha256 2a8a83f4...5457) -> 0.2.2-1, then a fresh 0.2.2-1 install, 2026-12-19
+== 0.2.1-1 installed as the device has it
+PASS: 0.2.1-1 installs (exit 0)
+PASS: 0.2.1-1 installed
+-- settings.json before the edit:
+(none yet)
+saved: {"cap_removed": "keep", "keep_days": 7, "metrics": {"allowed": [], "reach": []}, "ports": {}, "record": true}
+PASS: cap_removed is keep
+["127.0.0.1:5000", "127.0.0.1:5991", "127.0.0.1:5990", "127.0.0.1:9091"]
+-- listeners before: 127.0.0.1:5000 127.0.0.1:5991 127.0.0.1:9091 
+active
+active
+active
+active
+== dpkg --install 0.2.2-1 (stdin closed: a prompt would fail it)
+PASS: dpkg --install 0.2.2-1 exit 0, no prompt (rc=0)
+PASS: 0.2.2-1 installed
+PASS: settings.json byte-identical (sha256)
+PASS: settings.json byte-identical (cmp against a copy)
+PASS: settings.json not even rewritten (same mtime, size, mode)
+PASS: cap_removed still keep
+-- listeners after:  127.0.0.1:5000 127.0.0.1:5991 127.0.0.1:9091 
+PASS: listening sockets identical
+PASS: nothing on 0.0.0.0
+active
+active
+active
+active
+PASS: no dpkg conffiles
+PASS: the watcher code is the new one (3 failed looks)
+PASS: cap-lora-1262 retries the ID read
+PASS: nothing names the clock chip
+PASS: cap-lora-1262 records ext5v.json
+PASS: nothing under meshcore_node/ names the switch
+settings.json
+== result: ALL PASS
+== fresh install of 0.2.2-1 alone
+PASS: fresh dpkg --install 0.2.2-1 exit 0 (rc=0)
+PASS: 0.2.2-1 installed
+-- listeners: 127.0.0.1:5000 127.0.0.1:5991 127.0.0.1:9091 
+PASS: nothing on 0.0.0.0
+PASS: no dpkg conffiles
+PASS: new watcher code
+== result: ALL PASS
+== container exit code: 0
