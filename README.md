@@ -1,5 +1,32 @@
 # cardputerzero-meshcore-node
 
+## What you need
+
+- A CardputerZero and the Cap LoRa-1262 (the LoRa radio that sits on its header).
+- The Cap's antenna attached before the node transmits. Transmitting without an antenna can
+  damage the radio.
+- A phone with the MeshCore app, if you want to chat from it.
+
+## First steps on the device
+
+1. Seat the Cap and attach the antenna, then open the **MeshCore Node** tile. The node starts by
+   itself after install and at every boot. The first page, **Status**, shows whether the node
+   runs and whether the Cap answers.
+2. **Radio.** The app has no region presets: you type the frequency, bandwidth, spreading factor
+   and coding rate yourself (ENTER for Settings, then Node, then Radio). A fresh install starts at
+   869.618 MHz, BW 62.5, SF8, CR5. Set the values your local mesh uses; the node hears no one
+   until they match. Each change shows the old and new value and asks first.
+3. **Name.** Settings, Node, Name: the name other nodes see in your adverts.
+4. **Pair a phone.** Settings, Bluetooth, Pair new phone. Pairing stays open for 2 minutes. By
+   default a six-digit code appears on the screen: type it on the phone when it asks. (The other
+   method, under Pairing method, only asks the phone to confirm.)
+
+You are responsible for using only the frequencies and transmit power that are allowed where you
+are. The app does not check them for your country.
+
+This package cannot be installed together with the store's "MeshCore Companion" app: both drive
+the same radio, so this package declares a conflict with it.
+
 A MeshCore node for the M5Stack CardputerZero with the Cap LoRa-1262, as one `.deb`:
 
 - **the node**: the native Linux build of MeshCore (`meshcore-node.service`), Bluetooth LE for the
